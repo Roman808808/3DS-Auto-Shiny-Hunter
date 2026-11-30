@@ -13,7 +13,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
 
 | | |
 |---|---|
-| Ultra Sun (digital) and Moon (cartridge) | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
+| Ultra Sun (digital) and Ultra Moon (cartridge) | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
 | Sun / Moon | Not supported out of the box. Needs `party_address` (see [Other versions](#other-versions)) |
 | Static / wild encounters | Not in v1.0.0 (gifts only) |
