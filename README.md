@@ -32,7 +32,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
 3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below).
-4. Start the game. A "Auto Shiny Hunter 1.0.0" message confirms the plugin loaded.
+4. Start the game. An "Auto Shiny Hunter 1.0.1" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
 
@@ -78,7 +78,7 @@ The plugin looks in `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/
 |---|---|---|
 | `species` | required | National Dex number of the gift, 1–807 |
 | `tsv` | `none` | The gift's TSV (0–4095). In-game gifts carry yours. Wonder Card gifts with a fixed OT carry that OT's TSV. If set, a gift with a different TSV stops the hunt instead of being trusted. `none` skips the check |
-| `slot` | `auto` | Party slot the gift lands in. `auto` is the first empty slot when you start, which is where the game puts it |
+| `slot` | `auto` | Party slot the gift lands in. `auto` is the first empty slot when you start, which is where the game puts it. Empty slots can still hold leftover data from a Pokémon that left your party, which makes them read as occupied. If the plugin says the party is full but a slot is empty in-game, set `slot` to that slot's number |
 | `preview_address` | off | Optional earlier copy of the gift (see [Speed-up](#speed-up-preview-address)) |
 | `party_address` | built in | Live party slot 1. Only needed for unsupported versions |
 | `party_stride` | `0x1E4` | Bytes between party slots |

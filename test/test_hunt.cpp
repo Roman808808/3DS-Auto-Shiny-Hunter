@@ -135,7 +135,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.0.0 - Ultra Sun") && Saw("Target #772"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.0.1 - Ultra Sun") && Saw("Target #772"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -167,7 +167,7 @@ int main()
 
     std::cout << "refusals\n";
     Wipe(); WriteIni(ini); FreshParty(6); Boot(); Press(TOGGLE);
-    Check(!g_state.active && Saw("Party is full"), "full party refused");
+    Check(!g_state.active && Saw("Party reads as full"), "full party refused");
     Wipe(); WriteIni(ini); FreshParty(0); Boot(); Press(TOGGLE);
     Check(!g_state.active && Saw("No Pokemon in party slot 1"), "save not loaded / wrong address refused");
     Wipe(); WriteIni("species = 785\n"); FreshParty(5); Boot(); Press(TOGGLE);
@@ -175,7 +175,7 @@ int main()
     Wipe(); WriteIni("species = 785\nignore_shiny_lock = yes\n"); FreshParty(5); Boot(); Press(TOGGLE);
     Check(g_state.active, "ignore_shiny_lock overrides");
     Wipe(); WriteIni(ini + "slot = 3\n"); FreshParty(5); Boot(); Press(TOGGLE);
-    Check(!g_state.active && Saw("slot 3 isn't empty"), "occupied manual slot refused");
+    Check(g_state.active && g_state.watchSlot == 3 && Saw("Slot 3 holds data"), "occupied manual slot trusted, with a note");
     Wipe(); WriteIni(ini); FreshParty(5); sim::titleId = 0x0004000000164800ull; Boot(); Press(TOGGLE);
     Check(!g_state.active && Saw("No party address known for Sun"), "Sun without party_address refused");
     sim::titleId = 0x00040000001B5100ull; Wipe(); WriteIni(ini); FreshParty(5); Boot();
@@ -183,6 +183,26 @@ int main()
     Press(TOGGLE);
     Check(g_state.active, "Ultra Moon starts when the party checks out");
     sim::titleId = 0x00040000001B5000ull;
+
+    std::cout << "leftover data in an empty slot\n";
+    Wipe(); WriteIni(ini); FreshParty(5); PutMon(6, 99, false); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("If a slot is empty in-game, set slot"), "auto: full-party error points to slot =");
+    WriteIni(ini + "slot = 6\n"); FreshParty(5); PutMon(6, 99, false); Boot(); Press(TOGGLE);
+    Check(g_state.active && g_state.watchSlot == 6 && Saw("Slot 6 holds data"), "slot = 6 starts despite leftover data");
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 500) PutMon(6, 772, false); });
+    Check(reset && g_state.resets == 1, "gift overwriting the leftover is detected");
+    FreshParty(5); PutMon(6, 99, false); Boot();
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 500) PutMon(6, 772, true); });
+    Check(!reset && g_state.found, "shiny over leftover data locks");
+    // leftover data of the TARGET species must not be taken for the gift
+    Wipe(); WriteIni(ini + "slot = 6\n"); FreshParty(5); PutMon(6, 772, true, TID, SID, 0x1234567); Boot(); Press(TOGGLE);
+    for (int i = 0; i < 300; i++) Frame();
+    Check(g_state.active && !g_state.found && g_state.resets == 0, "leftover shiny Type: Null ignored");
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 200) PutMon(6, 772, false); });
+    Check(reset && g_state.resets == 1, "real gift after leftover target detected");
+    FreshParty(5); PutMon(6, 772, true, TID, SID, 0x1234567); Boot();
+    reset = RunUntilReset(4000);
+    Check(!g_state.found && Saw("Timed out (1/2)"), "leftover target ignored on timeout re-check too");
 
     std::cout << "per-game ini beats the global one\n";
     Wipe(); WriteIni("species = 25\n"); WriteIni(ini, "/luma/plugins/00040000001B5000/autoshinyhunter.ini"); FreshParty(5); Boot();

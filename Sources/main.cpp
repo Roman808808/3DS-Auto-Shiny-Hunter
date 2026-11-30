@@ -17,7 +17,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.0.0";
+static const char *kVersion = "1.0.1";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -177,6 +177,9 @@ static Mon Classify(u32 addr, pk7::BlockA &out, u32 &ec, bool ignoreLastEc)
     Raw r = ReadRaw(addr, out, ec);
     if (r == Raw::ReadFail) return Mon::ReadFail;
     if (r == Raw::Invalid) return Mon::Empty;
+    // Leftover data that was in the watched slot when the hunt started is never the gift.
+    u32 w = g_state.watchSlot;
+    if (w >= 1 && w <= 6 && addr == SlotAddr(w) && g_state.startEc[w - 1] && ec == g_state.startEc[w - 1]) return Mon::Empty;
     if (!ignoreLastEc && ec == g_state.lastEc) return Mon::Empty;
     if (out.species != g_cfg.species) return Mon::Other;
     if (g_cfg.hasTsv && pk7::Tsv(out.tid, out.sid) != g_cfg.tsv) return Mon::WrongOt;
@@ -219,7 +222,9 @@ static bool FindTargetAnywhere(pk7::BlockA &out, u32 &ec, u32 &slot)
 static bool IsShiny(const pk7::BlockA &a) { return pk7::Psv(a.pid) == pk7::Tsv(a.tid, a.sid); }
 
 // Checks run when the hunt is switched on. Returns an error, or "" with watchSlot chosen.
-static std::string StartChecks(void)
+// Empty party slots can still hold the old data of a Pokemon that left the party, so a
+// slot set in the ini is trusted even if it reads as occupied (with a note).
+static std::string StartChecks(std::string &note)
 {
     if (!g_cfgOk) return g_cfgError;
     const char *locked = hunt::ShinyLockedName(g_cfg.species);
@@ -249,12 +254,13 @@ static std::string StartChecks(void)
     u32 slot = g_cfg.slot;
     if (slot)
     {
-        if (occupied[slot - 1]) return Utils::Format("Party slot %u isn't empty. Free it or use slot = auto.", (unsigned)slot);
+        if (occupied[slot - 1])
+            note = Utils::Format("Slot %u holds data (likely leftover from a Pokemon that left the party). Watching it anyway.", (unsigned)slot);
     }
     else
     {
         for (u32 s = 2; s <= 6 && !slot; s++) if (!occupied[s - 1]) slot = s;
-        if (!slot) return "Party is full, so the gift would go to a box. Leave a party slot empty.";
+        if (!slot) return "Party reads as full. If a slot is empty in-game, set slot = that number in autoshinyhunter.ini.";
     }
     g_state.watchSlot = slot;
     std::memcpy(g_state.startEc, slotEc, sizeof(slotEc));
@@ -376,8 +382,10 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
     if (g_scanning) { OSD::Notify("Finish or cancel the scan first."); return; }
     if (g_state.active) { Stop("Hunt stopped."); return; }
 
-    std::string err = StartChecks();
+    std::string note;
+    std::string err = StartChecks(note);
     if (!err.empty()) { OSD::Notify(err); return; }
+    if (!note.empty()) OSD::Notify(note);
     g_state.active = 1;
     g_state.timeoutStreak = 0;
     SaveState();
