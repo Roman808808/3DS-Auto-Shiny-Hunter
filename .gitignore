@@ -1,0 +1,5 @@
+*.3gx
+*.elf
+build/
+test/test_hunt
+test/test_pk7
