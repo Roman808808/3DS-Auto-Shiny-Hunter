@@ -1,0 +1,213 @@
+// hunt_config.hpp — config file parser, game table and shiny-lock list.
+// Pure C++ (no CTRPluginFramework), so it is unit-tested on PC.
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+namespace hunt {
+
+// ---------------------------------------------------------------- config
+struct Config
+{
+    bool     hasSpecies = false;
+    uint16_t species = 0;
+    bool     hasTsv = false;          // optional: verify the gift's OT before trusting it
+    uint16_t tsv = 0;
+    uint8_t  slot = 0;                // 0 = auto (first empty party slot when the hunt starts)
+    uint32_t partyAddress = 0;        // 0 = use the built-in table for this game
+    uint32_t partyStride = 0;         // 0 = use the built-in table for this game
+    uint32_t previewAddress = 0;      // optional earlier copy (e.g. shown on screen); 0 = off
+    uint32_t mashInterval = 12;       // frames between A presses (12 = 5 per second)
+    uint32_t pressFrames = 4;         // frames each press is held
+    uint32_t timeoutSeconds = 45;     // longest a run may take before it counts as stuck
+    uint32_t maxTimeoutRetries = 2;   // timeout resets allowed in a row before stopping
+    bool     ignoreShinyLock = false;
+};
+
+struct ParseResult
+{
+    std::vector<std::string> errors;    // any error: the hunt refuses to start
+    std::vector<std::string> warnings;  // shown, but the hunt can run
+    bool Ok() const { return errors.empty(); }
+};
+
+namespace detail {
+
+inline std::string Trim(const std::string &s)
+{
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) a++;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) b--;
+    return s.substr(a, b - a);
+}
+inline std::string Lower(std::string s)
+{
+    for (char &c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+    return s;
+}
+// Decimal, or hex with 0x. The whole string must be a number.
+inline bool ToU32(const std::string &s, uint32_t &out)
+{
+    if (s.empty()) return false;
+    bool hex = s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
+    const char *p = s.c_str() + (hex ? 2 : 0);
+    if (!*p || *p == '-' || *p == '+') return false;
+    char *end = nullptr;
+    unsigned long v = std::strtoul(p, &end, hex ? 16 : 10);
+    if (*end != '\0' || v > 0xFFFFFFFFul) return false;
+    out = (uint32_t)v;
+    return true;
+}
+inline std::string Line(int n) { return "line " + std::to_string(n) + ": "; }
+
+} // namespace detail
+
+// key = value lines; ';' or '#' starts a comment. Keys are case-insensitive.
+inline ParseResult ParseConfig(const std::string &text, Config &cfg)
+{
+    using namespace detail;
+    ParseResult r;
+    cfg = Config();
+    bool seenPress = false;
+    int n = 0;
+    size_t pos = 0;
+    while (pos <= text.size())
+    {
+        size_t nl = text.find('\n', pos);
+        std::string line = text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+        pos = (nl == std::string::npos) ? text.size() + 1 : nl + 1;
+        n++;
+
+        size_t c = line.find_first_of(";#");
+        if (c != std::string::npos) line.erase(c);
+        line = Trim(line);
+        if (line.empty()) continue;
+
+        size_t eq = line.find('=');
+        if (eq == std::string::npos) { r.errors.push_back(Line(n) + "expected key = value"); continue; }
+        std::string key = Lower(Trim(line.substr(0, eq)));
+        std::string val = Trim(line.substr(eq + 1));
+        std::string lval = Lower(val);
+        uint32_t v = 0;
+        bool num = ToU32(val, v);
+        auto bad = [&](const char *what) { r.errors.push_back(Line(n) + key + " must be " + what); };
+
+        if (key == "species")
+        {
+            if (!num || v < 1 || v > 807) bad("a species number from 1 to 807");
+            else { cfg.species = (uint16_t)v; cfg.hasSpecies = true; }
+        }
+        else if (key == "tsv")
+        {
+            if (lval == "none" || val.empty()) cfg.hasTsv = false;
+            else if (!num || v > 4095) bad("0-4095, or none");
+            else { cfg.tsv = (uint16_t)v; cfg.hasTsv = true; }
+        }
+        else if (key == "mode")
+        {
+            if (lval == "battle") r.errors.push_back(Line(n) + "battle mode isn't in v1 yet; only mode = gift");
+            else if (lval != "gift") bad("gift");
+        }
+        else if (key == "slot")
+        {
+            if (lval == "auto") cfg.slot = 0;
+            else if (!num || v < 1 || v > 6) bad("auto or 1-6");
+            else cfg.slot = (uint8_t)v;
+        }
+        else if (key == "party_address")
+        {
+            if (!num || (v != 0 && (v < 0x08000000 || (v & 3)))) bad("0 or a 4-byte-aligned hex address like 0x33F7FA44");
+            else cfg.partyAddress = v;
+        }
+        else if (key == "party_stride")
+        {
+            if (!num || (v != 0 && (v < 0xE8 || v > 0x400 || (v & 3)))) bad("0 or a hex size like 0x1E4");
+            else cfg.partyStride = v;
+        }
+        else if (key == "preview_address")
+        {
+            if (!num || (v != 0 && (v < 0x08000000 || (v & 3)))) bad("0 or a 4-byte-aligned hex address");
+            else cfg.previewAddress = v;
+        }
+        else if (key == "mash_interval")
+        {
+            if (!num || v < 2 || v > 120) bad("2-120 (frames)");
+            else cfg.mashInterval = v;
+        }
+        else if (key == "press_frames")
+        {
+            if (!num || v < 1 || v > 60) bad("1-60 (frames)");
+            else { cfg.pressFrames = v; seenPress = true; }
+        }
+        else if (key == "timeout_seconds")
+        {
+            if (!num || v < 10 || v > 300) bad("10-300");
+            else cfg.timeoutSeconds = v;
+        }
+        else if (key == "max_timeout_retries")
+        {
+            if (!num || v > 10) bad("0-10");
+            else cfg.maxTimeoutRetries = v;
+        }
+        else if (key == "ignore_shiny_lock")
+        {
+            if (lval == "1" || lval == "yes" || lval == "true") cfg.ignoreShinyLock = true;
+            else if (lval == "0" || lval == "no" || lval == "false") cfg.ignoreShinyLock = false;
+            else bad("yes or no");
+        }
+        else r.warnings.push_back(Line(n) + "unknown key '" + key + "' ignored");
+    }
+
+    if (!cfg.hasSpecies) r.errors.push_back("species is missing");
+    if (cfg.pressFrames >= cfg.mashInterval)
+    {
+        if (seenPress) r.errors.push_back("press_frames must be smaller than mash_interval");
+        else cfg.pressFrames = cfg.mashInterval / 2;   // only mash_interval was changed
+    }
+    if (cfg.partyStride != 0 && cfg.partyAddress == 0)
+        r.warnings.push_back("party_stride is set without party_address; the built-in address is used");
+    return r;
+}
+
+// ---------------------------------------------------------------- games
+struct Game
+{
+    uint64_t    titleId;
+    const char *name;
+    uint32_t    party;      // live party slot 1; 0 = not known yet
+    uint32_t    stride;
+    bool        verified;   // confirmed on hardware
+};
+
+static const Game kGames[] = {
+    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true  },
+    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, false },  // assumed same as Ultra Sun
+    { 0x0004000000164800ull, "Sun",        0,          0,     false },
+    { 0x0004000000175E00ull, "Moon",       0,          0,     false },
+};
+
+inline const Game *FindGame(uint64_t tid)
+{
+    for (const Game &g : kGames) if (g.titleId == tid) return &g;
+    return nullptr;
+}
+
+// ---------------------------------------------------------------- shiny locks
+// Species whose gift or static encounters can never be shiny in Gen 7.
+struct Locked { uint16_t species; const char *name; };
+static const Locked kShinyLocked[] = {
+    { 718, "Zygarde" },
+    { 785, "Tapu Koko" },  { 786, "Tapu Lele" },  { 787, "Tapu Bulu" },  { 788, "Tapu Fini" },
+    { 789, "Cosmog" },     { 790, "Cosmoem" },    { 791, "Solgaleo" },   { 792, "Lunala" },
+    { 800, "Necrozma" },   { 801, "Magearna" },   { 802, "Marshadow" },  { 807, "Zeraora" },
+};
+
+inline const char *ShinyLockedName(uint16_t species)
+{
+    for (const Locked &l : kShinyLocked) if (l.species == species) return l.name;
+    return nullptr;
+}
+
+} // namespace hunt

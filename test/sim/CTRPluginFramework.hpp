@@ -1,0 +1,67 @@
+// Simulation stand-in for CTRPluginFramework: fake memory, real files under a temp root,
+// recorded notifications and key presses. Used by test_hunt.cpp only.
+#pragma once
+#include <cstdint>
+#include <cstdio>
+#include <cstdarg>
+#include <cstring>
+#include <functional>
+#include <string>
+#include <vector>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
+
+namespace CTRPluginFramework { struct Screen; }
+
+namespace sim {
+inline u32 memBase = 0x33F70000, memSize = 0x20000;
+inline std::vector<u8> mem(0x20000, 0);
+inline std::vector<std::string> notes;
+inline u32 keysDown = 0, injected = 0, injectCount = 0, resetPresses = 0;
+inline std::string root = "/tmp/shsim";
+inline u64 titleId = 0x00040000001B5000ull;
+inline void (*callback)(void) = nullptr;
+inline std::function<bool(const CTRPluginFramework::Screen &)> osd;
+inline std::string Path(const std::string &p) { std::string s = p; for (char &c : s) if (c == '/') c = '_'; return root + "/" + s; }
+}
+
+namespace CTRPluginFramework {
+struct Key { enum : u32 { A=1, B=2, Select=4, Start=8, DPadRight=16, DPadLeft=32, DPadUp=64, DPadDown=128, R=256, L=512 }; };
+struct Controller {
+    static bool IsKeysDown(u32 k) { return (sim::keysDown & k) == k; }
+    static void InjectKey(u32 k) { sim::injected |= k; sim::injectCount++; if (k == (Key::L | Key::R | Key::Start)) sim::resetPresses++; }
+};
+struct Process {
+    static bool Read32(u32 a, u32 &v) {
+        if (a < sim::memBase || a + 4 > sim::memBase + sim::memSize) return false;
+        std::memcpy(&v, &sim::mem[a - sim::memBase], 4); return true;
+    }
+    static u64 GetTitleID() { return sim::titleId; }
+};
+struct Color { u8 r,g,b,a; Color(u8 r_, u8 g_, u8 b_, u8 a_=255):r(r_),g(g_),b(b_),a(a_){} };
+struct Screen { bool IsTop = true; void DrawRect(int,int,int,int,const Color&,bool=true) const {} int DrawSysfont(const std::string&,int,int,const Color&) const {return 0;} };
+struct OSD {
+    static int Notify(const std::string &s) { sim::notes.push_back(s); return 0; }
+    static void Run(bool (*f)(const Screen &)) { sim::osd = f; }
+};
+struct Utils { static std::string Format(const char *f, ...) { char b[512]; va_list a; va_start(a,f); vsnprintf(b,512,f,a); va_end(a); return b; } };
+struct File {
+    enum { READ=1, WRITE=2, CREATE=4, RWC=7, TRUNCATE=8 };
+    FILE *fp = nullptr;
+    static int Open(File &f, const std::string &p, int mode) {
+        f.fp = std::fopen(sim::Path(p).c_str(), (mode & TRUNCATE) ? "wb" : "rb");
+        return f.fp ? 0 : -1;
+    }
+    u64 GetSize() const { long c = std::ftell(fp); std::fseek(fp, 0, SEEK_END); long s = std::ftell(fp); std::fseek(fp, c, SEEK_SET); return (u64)s; }
+    int Read(void *d, u32 n) { return std::fread(d, 1, n, fp) == n ? 0 : -1; }
+    int Write(const void *d, u32 n) { return std::fwrite(d, 1, n, fp) == n ? 0 : -1; }
+    int Close() { if (fp) std::fclose(fp); fp = nullptr; return 0; }
+};
+struct FwkSettings { bool AllowSearchEngine; };
+using FuncPointer = void(*)(void);
+struct PluginMenu {
+    PluginMenu(std::string, u32, u32, u32, std::string = "") {}
+    void SynchronizeWithFrame(bool) {}
+    void Callback(FuncPointer f) { sim::callback = f; }
+    int Run() { return 0; }
+};
+}

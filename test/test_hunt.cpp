@@ -1,0 +1,238 @@
+// test_hunt.cpp — PC simulation of the hunt: fake party memory, simulated resets.
+// Build:  g++ -std=gnu++17 -O1 -Isim -I../Includes test_hunt.cpp -o test_hunt && ./test_hunt
+#include "../Sources/main.cpp"
+#include <cstdlib>
+#include <iostream>
+#include <random>
+
+using namespace CTRPluginFramework;
+using namespace pk7;
+
+static const char *kOrders[24] = {
+    "ABCD","ABDC","ACBD","ACDB","ADBC","ADCB","BACD","BADC","BCAD","BCDA","BDAC","BDCA",
+    "CABD","CADB","CBAD","CBDA","CDAB","CDBA","DABC","DACB","DBAC","DBCA","DCAB","DCBA"};
+
+static void Encrypt(uint8_t *data)
+{
+    uint16_t sum = 0;
+    for (uint32_t i = kDataStart; i < kStoredSize; i += 2) sum += rd16(data + i);
+    wr16(data + 0x06, sum);
+    uint8_t tmp[kStoredSize];
+    std::memcpy(tmp, data, kStoredSize);
+    uint32_t sv = ((rd32(data) >> 13) & 31) % 24;
+    for (int pos = 0; pos < 4; pos++)
+        std::memcpy(data + kDataStart + pos * kBlockSize, tmp + kDataStart + (kOrders[sv][pos] - 'A') * kBlockSize, kBlockSize);
+    Crypt(data);
+}
+
+static std::mt19937 rng(77);
+static const u16 TID = 12345, SID = 54321;
+static const u16 MYTSV = (TID ^ SID) >> 4;
+
+static void PutMon(u32 slot, u16 species, bool shiny, u16 tid = TID, u16 sid = SID, u32 ec = 0)
+{
+    uint8_t d[kStoredSize];
+    for (auto &b : d) b = (uint8_t)rng();
+    if (!ec) ec = rng() | 1;
+    d[0] = (u8)ec; d[1] = (u8)(ec >> 8); d[2] = (u8)(ec >> 16); d[3] = (u8)(ec >> 24);
+    u16 tsv = (tid ^ sid) >> 4;
+    u32 pid;
+    do { pid = rng(); } while (!shiny && Psv(pid) == tsv);
+    if (shiny) { u16 hi = (u16)(pid >> 16); u16 lo = (u16)(hi ^ (tsv << 4) ^ (pid & 0xF)); pid = ((u32)hi << 16) | lo; }
+    wr16(d + 0x08, species); wr16(d + 0x0C, tid); wr16(d + 0x0E, sid);
+    std::memcpy(d + 0x18, &pid, 4);
+    Encrypt(d);
+    u32 at = 0x33F7FA44 + (slot - 1) * 0x1E4 - sim::memBase;
+    std::memset(&sim::mem[at], 0, 0x1E4);
+    std::memcpy(&sim::mem[at], d, kStoredSize);
+}
+static void ClearSlot(u32 slot) { std::memset(&sim::mem[0x33F7FA44 + (slot - 1) * 0x1E4 - sim::memBase], 0, 0x1E4); }
+static void FreshParty(int n) { std::fill(sim::mem.begin(), sim::mem.end(), 0); for (int s = 1; s <= n; s++) PutMon(s, 10 + s, false); }
+
+static void WriteIni(const std::string &t, const std::string &path = "/luma/plugins/autoshinyhunter.ini")
+{
+    FILE *f = std::fopen(sim::Path(path).c_str(), "wb"); std::fwrite(t.data(), 1, t.size(), f); std::fclose(f);
+}
+static void Wipe() { if (std::system(("rm -rf " + sim::root + " && mkdir -p " + sim::root).c_str())) std::exit(2); }
+
+// A soft reset restarts the game process, so every static starts over.
+static void Boot()
+{
+    g_cfg = hunt::Config(); g_cfgOk = false; g_cfgError.clear(); g_cfgPath.clear();
+    g_game = nullptr; g_party = g_stride = 0;
+    g_timing = { kTimingMagic, 0, 0, 0 };
+    g_scanning = false; g_badgeHidden = false;
+    g_stage = Stage::Run; g_frames = 0; g_nag = 0; g_comboHeld = false; g_lastSeen = Mon::Empty;
+    sim::notes.clear(); sim::resetPresses = 0;
+    CTRPluginFramework::main();
+}
+static void Frame(u32 keys = 0) { sim::keysDown = keys; sim::injected = 0; sim::callback(); }
+static void Press(u32 combo) { Frame(combo); Frame(0); }
+static bool Saw(const std::string &s) { for (auto &n : sim::notes) if (n.find(s) != std::string::npos) return true; return false; }
+static void Dump() { for (auto &n : sim::notes) std::cout << "    | " << n << "\n"; }
+
+static int g_fail = 0;
+static void Check(bool ok, const char *what) { std::cout << (ok ? "  ok   " : "  FAIL ") << what << "\n"; if (!ok) { g_fail++; Dump(); } }
+
+static const u32 TOGGLE = Key::L | Key::DPadDown, UNLOCK = Key::L | Key::DPadUp;
+
+// ---------------------------------------------------------------- config parser
+static void TestParser()
+{
+    std::cout << "parser\n";
+    hunt::Config c;
+    auto r = hunt::ParseConfig("species = 772\ntsv = 1234 ; mine\n# comment\nslot=auto\nmode=gift\n", c);
+    Check(r.Ok() && c.species == 772 && c.hasTsv && c.tsv == 1234 && c.slot == 0, "basic file");
+    r = hunt::ParseConfig("SPECIES = 0x304\r\nTsv = none\r\n", c);
+    Check(r.Ok() && c.species == 772 && !c.hasTsv, "hex, CRLF, case, tsv none");
+    r = hunt::ParseConfig("tsv = 0\n", c);
+    Check(!r.Ok() && r.errors[0] == "species is missing", "missing species is an error");
+    r = hunt::ParseConfig("species = 772\ntsv = 0\n", c);
+    Check(r.Ok() && c.hasTsv && c.tsv == 0, "TSV 0 is a real TSV");
+    r = hunt::ParseConfig("species = 900\n", c);
+    Check(!r.Ok(), "species out of range");
+    r = hunt::ParseConfig("species = 77x\n", c);
+    Check(!r.Ok(), "junk after number");
+    r = hunt::ParseConfig("species = 772\nmode = battle\n", c);
+    Check(!r.Ok() && r.errors[0].find("battle mode") != std::string::npos, "battle mode refused in v1");
+    r = hunt::ParseConfig("species = 772\nslot = 7\n", c);
+    Check(!r.Ok(), "slot 7 refused");
+    r = hunt::ParseConfig("species = 772\nfoo = 1\n", c);
+    Check(r.Ok() && r.warnings.size() == 1, "unknown key is a warning");
+    r = hunt::ParseConfig("species = 772\nmash_interval = 4\n", c);
+    Check(r.Ok() && c.pressFrames == 2, "press_frames follows a short mash_interval");
+    r = hunt::ParseConfig("species = 772\nmash_interval = 4\npress_frames = 4\n", c);
+    Check(!r.Ok(), "press_frames >= mash_interval refused");
+    r = hunt::ParseConfig("species = 772\nparty_address = 0x33F7FA46\n", c);
+    Check(!r.Ok(), "unaligned address refused");
+    r = hunt::ParseConfig("species = 772\nno equals sign\n", c);
+    Check(!r.Ok() && r.errors[0].rfind("line 2", 0) == 0, "line numbers in errors");
+    Check(hunt::ShinyLockedName(785) && !hunt::ShinyLockedName(772) && !hunt::ShinyLockedName(25), "lock list");
+}
+
+// Runs frames until the game would reset (plugin presses the reset combo) or `limit` frames pass.
+static bool RunUntilReset(u32 limit, std::function<void(u32)> onFrame = nullptr)
+{
+    for (u32 f = 0; f < limit; f++)
+    {
+        if (onFrame) onFrame(f);
+        Frame();
+        if (sim::injected == (Key::L | Key::R | Key::Start)) return true;
+    }
+    return false;
+}
+
+int main()
+{
+    TestParser();
+    const std::string ini = "species = 772\ntsv = " + std::to_string(MYTSV) + "\n";
+
+    std::cout << "no config\n";
+    Wipe(); FreshParty(5); Boot();
+    Check(Saw("No autoshinyhunter.ini found"), "missing ini reported");
+    Press(TOGGLE);
+    Check(!g_state.active, "hunt refuses to start");
+
+    std::cout << "normal hunt, auto slot\n";
+    Wipe(); WriteIni(ini); FreshParty(5); Boot();
+    Check(Saw("Auto Shiny Hunter 1.0.0 - Ultra Sun") && Saw("Target #772"), "launch messages");
+    Press(TOGGLE);
+    Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
+    bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
+    Check(reset && g_state.resets == 1 && Saw("Reset 1 - not shiny"), "non-shiny -> reset 1");
+    // the game resets: party reloads from the save (5 Pokémon), plugin reloads
+    for (int i = 2; i <= 4; i++)
+    {
+        FreshParty(5); Boot();
+        Check(Saw("Resuming hunt (resets: " + std::to_string(i - 1) + ")"), "resumes after reset");
+        u32 arrive = 400 + rng() % 50;
+        reset = RunUntilReset(3000, [arrive](u32 f) { if (f == arrive) PutMon(6, 772, false); });
+        Check(reset && g_state.resets == (u32)i, "next reset counted");
+    }
+    FreshParty(5); Boot();
+    bool pressedAfter = false;
+    reset = RunUntilReset(4000, [&](u32 f) { if (f == 400) PutMon(6, 772, true); if (g_state.found && sim::injectCount) pressedAfter = true; });
+    Check(!reset && g_state.found && !g_state.active && Saw("SHINY after 4 resets"), "shiny locks, no reset");
+    Screen top;
+    Check(sim::osd && sim::osd(top), "badge drawn");
+    sim::injectCount = 0;
+    for (int i = 0; i < 600; i++) Frame();
+    Check(sim::injectCount == 0, "no input at all while locked");
+    FreshParty(5); Boot();
+    Check(Saw("SHINY LOCK ON") && !g_state.active, "lock survives a reboot");
+    Press(TOGGLE);
+    Check(!g_state.active && Saw("Shiny lock is on"), "can't start while locked");
+    Press(UNLOCK);
+    Check(!g_state.found, "L+Up clears the lock");
+
+    std::cout << "refusals\n";
+    Wipe(); WriteIni(ini); FreshParty(6); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("Party is full"), "full party refused");
+    Wipe(); WriteIni(ini); FreshParty(0); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("No Pokemon in party slot 1"), "save not loaded / wrong address refused");
+    Wipe(); WriteIni("species = 785\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("Tapu Koko"), "shiny-locked species refused");
+    Wipe(); WriteIni("species = 785\nignore_shiny_lock = yes\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(g_state.active, "ignore_shiny_lock overrides");
+    Wipe(); WriteIni(ini + "slot = 3\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("slot 3 isn't empty"), "occupied manual slot refused");
+    Wipe(); WriteIni(ini); FreshParty(5); sim::titleId = 0x0004000000164800ull; Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("No party address known for Sun"), "Sun without party_address refused");
+    sim::titleId = 0x00040000001B5100ull; Wipe(); WriteIni(ini); FreshParty(5); Boot();
+    Check(Saw("Ultra Moon party address is unconfirmed"), "Ultra Moon warning");
+    Press(TOGGLE);
+    Check(g_state.active, "Ultra Moon starts when the party checks out");
+    sim::titleId = 0x00040000001B5000ull;
+
+    std::cout << "per-game ini beats the global one\n";
+    Wipe(); WriteIni("species = 25\n"); WriteIni(ini, "/luma/plugins/00040000001B5000/autoshinyhunter.ini"); FreshParty(5); Boot();
+    Check(g_cfg.species == 772, "game folder ini used");
+
+    std::cout << "wrong TSV stops\n";
+    Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, false, 1, 2); });
+    Check(!reset && !g_state.active && Saw("the gift's TSV is"), "TSV mismatch stops the hunt");
+
+    std::cout << "tsv = none skips the OT check\n";
+    Wipe(); WriteIni("species = 25\ntsv = none\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 25, true, 1009 << 4, 0); });
+    Check(!reset && g_state.found, "fixed-OT shiny caught without tsv");
+
+    std::cout << "gift lands in an unwatched slot\n";
+    Wipe(); WriteIni(ini + "slot = 6\n"); FreshParty(5); ClearSlot(4); Boot(); Press(TOGGLE);
+    Check(g_state.watchSlot == 6, "watching slot 6 as configured");
+    reset = RunUntilReset(4000, [](u32 f) { if (f == 300) PutMon(4, 772, true); });
+    Check(!reset && g_state.found && Saw("Gift found in party slot 4"), "timeout re-check finds the shiny in slot 4");
+
+    std::cout << "existing Type: Null in the party is ignored\n";
+    Wipe(); WriteIni(ini); FreshParty(4); PutMon(2, 772, true); Boot(); Press(TOGGLE);
+    Check(g_state.watchSlot == 5, "auto slot = 5");
+    reset = RunUntilReset(4000);
+    Check(!g_state.found && Saw("Timed out (1/2)"), "own shiny Type: Null not mistaken for the gift");
+
+    std::cout << "timeouts: retries then stop\n";
+    Wipe(); WriteIni(ini + "max_timeout_retries = 1\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(RunUntilReset(3000), "timeout 1 resets");
+    FreshParty(5); Boot(); RunUntilReset(3000);
+    Check(!g_state.active && Saw("Stopped after repeated timeouts"), "second timeout stops");
+
+    std::cout << "changing species resets the count but keeps a lock\n";
+    Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, false); });
+    WriteIni("species = 25\ntsv = none\n"); FreshParty(5); Boot();
+    Check(g_state.resets == 0 && g_state.species == 25 && !g_state.active, "count reset for new species");
+    g_state.found = 1; SaveState();
+    WriteIni(ini); Boot();
+    Check(g_state.found && Saw("SHINY LOCK ON"), "lock kept across a species change");
+
+    std::cout << "kill switch\n";
+    Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+    for (int i = 0; i < 100; i++) Frame();
+    Press(TOGGLE);
+    sim::injectCount = 0;
+    for (int i = 0; i < 300; i++) Frame();
+    Check(!g_state.active && sim::injectCount == 0 && Saw("Hunt stopped"), "L+Down stops all input");
+
+    std::cout << (g_fail ? "FAILED: " : "ALL PASSED") << (g_fail ? std::to_string(g_fail) : "") << "\n";
+    return g_fail ? 1 : 0;
+}
