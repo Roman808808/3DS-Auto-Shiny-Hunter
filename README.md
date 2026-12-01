@@ -1,6 +1,6 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon in **Pokémon Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny. When it finds one it stops all input and waits for you to save.
+A Luma3DS plugin that soft-resets gift Pokémon in **Pokémon Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny. When it finds one it stops all input and waits for you to save.
 
 You pick the target in a text file on the SD card. Nothing needs compiling.
 
@@ -15,23 +15,25 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
 |---|---|
 | Ultra Sun (digital) and Ultra Moon (cartridge) | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
-| Sun / Moon | Not supported out of the box. Needs `party_address` (see [Other versions](#other-versions)) |
-| Static / wild encounters | Not in v1.0.0 (gifts only) |
+| Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
+| Static / wild encounters | Not in v1.1.0 (gifts only) |
 
 ## Requirements
 
 - A 3DS with Luma3DS custom firmware (plugin loader on in Rosalina: L + D-Pad Down + Select → Plugin loader)
-- Ultra Sun or Ultra Moon
+- Pokémon Sun, Moon, Ultra Sun or Ultra Moon
 - Your TSV, if you want the plugin to double-check each gift (PKSM shows it)
 
 ## Install
 
 1. Download `autoshinyhunter.3gx` from [Releases](../../releases).
 2. Copy it into the folder for your game (create the folder if it doesn't exist):
+   - Sun: `/luma/plugins/0004000000164800/`
+   - Moon: `/luma/plugins/0004000000175E00/`
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
 3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below).
-4. Start the game. An "Auto Shiny Hunter 1.0.1" message confirms the plugin loaded.
+4. Start the game. An "Auto Shiny Hunter 1.1.0" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
 
@@ -52,7 +54,9 @@ Watch the first few loops to confirm you see `Reset 1 - not shiny`, `Reset 2 ...
 
 ## Recommended hunts
 
-These gifts land in your party and can be shiny, so they work with v1 as-is. Odds are 1/4096 per reset; the Shiny Charm doesn't apply to gifts.
+These gifts land in your party and can be shiny, so they work as-is. Odds are 1/4096 per reset; the Shiny Charm doesn't apply to gifts.
+
+Locations are for Ultra Sun and Ultra Moon. In Sun and Moon, Type: Null comes from Gladion at Aether Paradise after the Elite Four; Poipole and Partner Cap Pikachu aren't in Sun and Moon.
 
 | Gift | `species` | `tsv` | Where | Notes |
 |---|---|---|---|---|
@@ -112,7 +116,7 @@ Some gifts are copied into memory while they're shown on screen, a few seconds b
 
 ## Other versions
 
-Sun, Moon, or a version where the start check reports "No Pokemon in party slot 1", need the live party address:
+A game version where the start check reports "No Pokemon in party slot 1" needs the live party address. The scan takes up to a few minutes and shows its progress; wait for "Scan done" before moving anything.
 
 1. Set `species` to your **lead Pokémon's** species and `tsv = none`.
 2. Load your save, stop the hunt, and scan (L + D-Pad Left). Note every hit.

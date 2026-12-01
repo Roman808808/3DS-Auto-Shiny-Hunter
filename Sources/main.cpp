@@ -1,4 +1,4 @@
-// main.cpp — Auto Shiny Hunter v1.0: soft-reset hunts for gift Pokémon in Pokémon Ultra Sun / Ultra Moon.
+// main.cpp — Auto Shiny Hunter v1.1: soft-reset hunts for gift Pokémon in Pokémon Sun, Moon, Ultra Sun and Ultra Moon.
 // 3GX plugin for Luma3DS, built with CTRPluginFramework. Settings come from autoshinyhunter.ini on the
 // SD card, so nothing has to be recompiled. See README.md for setup.
 //
@@ -8,6 +8,7 @@
 //   L + D-Pad Right : hide / show the "SHINY!" badge
 //   L + D-Pad Left  : scan memory for the target species (hunt must be stopped)
 
+#include <3ds.h>
 #include <CTRPluginFramework.hpp>
 #include <cstring>
 #include <string>
@@ -17,7 +18,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.0.1";
+static const char *kVersion = "1.1.0";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -268,12 +269,38 @@ static std::string StartChecks(std::string &note)
 }
 
 // ---------------------------------------------------------------- scanner
-static const u32 kScanStart = 0x30000000, kScanEnd = 0x40000000, kScanChunk = 0x10000, kPage = 0x1000;
+// Two memory ranges: the game's main heap, and the range where Gen 7 keeps its party.
+// Memory is checked with svcQueryMemory right before it is read, because the game maps and
+// frees heap blocks while it runs: a block that existed earlier can be gone now, and reading
+// it would crash the game (data abort). Unmapped stretches are skipped in one step.
+// Each frame reads at most 64 KB, so the game keeps running smoothly.
+struct ScanRange { u32 start, end; };
+static const ScanRange kScanRanges[] = { { 0x08000000, 0x10000000 }, { 0x30000000, 0x40000000 } };
+static const u32 kScanRangeCount = sizeof(kScanRanges) / sizeof(kScanRanges[0]);
+static const u32 kScanBytesPerFrame = 0x10000, kScanQueriesPerFrame = 64, kMaxHits = 32;
 static bool g_scanning = false;
-static u32  g_scanAt = 0, g_nHits = 0, g_lastPct = 0;
-static u32  g_hit[16], g_hitPid[16];
+static u32  g_scanRange = 0, g_scanAt = 0, g_scanDone = 0, g_nHits = 0, g_lastPct = 0;
+static u32  g_hit[kMaxHits], g_hitPid[kMaxHits];
 
-static bool PageOk(u32 page) { u32 w; return Process::Read32(page, w); }
+static u32 ScanTotal(void)
+{
+    u32 t = 0;
+    for (const ScanRange &r : kScanRanges) t += r.end - r.start;
+    return t;
+}
+static void BeginScan(void)
+{
+    g_scanning = true; g_scanRange = 0; g_scanAt = kScanRanges[0].start;
+    g_scanDone = 0; g_nHits = 0; g_lastPct = 0;
+}
+
+// Readable, ordinary memory only: never free, reserved, I/O or locked blocks.
+static bool Readable(const MemInfo &mi)
+{
+    if (!(mi.perm & MEMPERM_READ)) return false;
+    return mi.state != MEMSTATE_FREE && mi.state != MEMSTATE_RESERVED &&
+           mi.state != MEMSTATE_IO && mi.state != MEMSTATE_LOCKED;
+}
 
 static std::string HitLabel(u32 addr)
 {
@@ -285,8 +312,9 @@ static std::string HitLabel(u32 addr)
 static void FinishScan(void)
 {
     g_scanning = false;
-    std::string text = Utils::Format("Auto Shiny Hunter %s scan for species #%u: %u hit(s).\n",
-                                     kVersion, (unsigned)g_cfg.species, (unsigned)g_nHits);
+    std::string text = Utils::Format("Auto Shiny Hunter %s scan for species #%u: %u hit(s)%s.\n",
+                                     kVersion, (unsigned)g_cfg.species, (unsigned)g_nHits,
+                                     g_nHits >= kMaxHits ? " (list full, more not shown)" : "");
     for (u32 i = 0; i < g_nHits; i++)
         text += Utils::Format("%08X  PID %08X%s\n", (unsigned)g_hit[i], (unsigned)g_hitPid[i], HitLabel(g_hit[i]).c_str());
     File f;
@@ -297,30 +325,61 @@ static void FinishScan(void)
         OSD::Notify(Utils::Format("%08X  PID %08X%s", (unsigned)g_hit[i], (unsigned)g_hitPid[i], HitLabel(g_hit[i]).c_str()));
 }
 
+// Checks every start address in [from, to) whose whole Pokemon fits before blockEnd.
+static void ScanSpan(u32 from, u32 to, u32 blockEnd)
+{
+    if (blockEnd <= from || blockEnd - from < pk7::kStoredSize) return;
+    u32 lastStart = blockEnd - pk7::kStoredSize;
+    if (to > lastStart + 4) to = lastStart + 4;
+    for (u32 a = from; a < to; a += 4)
+    {
+        const u8 *p = reinterpret_cast<const u8 *>(a);
+        if (pk7::PeekSpecies(p) != g_cfg.species) continue;
+        u8 raw[pk7::kStoredSize];
+        std::memcpy(raw, p, pk7::kStoredSize);
+        pk7::BlockA b;
+        if (!pk7::ReadBlockA(raw, b) || b.species != g_cfg.species) continue;
+        if (g_nHits < kMaxHits) { g_hit[g_nHits] = a; g_hitPid[g_nHits] = b.pid; g_nHits++; }
+    }
+}
+
 static void ScanStep(void)
 {
-    u32 end = g_scanAt + kScanChunk;
-    if (end > kScanEnd) end = kScanEnd;
-    for (u32 page = g_scanAt; page < end; page += kPage)
+    u32 bytes = 0, queries = 0;
+    while (g_scanRange < kScanRangeCount && bytes < kScanBytesPerFrame && queries < kScanQueriesPerFrame)
     {
-        if (!PageOk(page)) continue;
-        u32 lim = PageOk(page + kPage) ? page + kPage : page + kPage - pk7::kStoredSize;
-        for (u32 a = page; a < lim; a += 4)
+        u32 rangeEnd = kScanRanges[g_scanRange].end;
+        u32 next;
+        MemInfo mi;
+        PageInfo pi;
+        queries++;
+        if (R_FAILED(svcQueryMemory(&mi, &pi, g_scanAt)))
+            next = g_scanAt + 0x1000;
+        else
         {
-            const u8 *p = reinterpret_cast<const u8 *>(a);
-            if (pk7::PeekSpecies(p) != g_cfg.species) continue;
-            u8 raw[pk7::kStoredSize];
-            std::memcpy(raw, p, pk7::kStoredSize);
-            pk7::BlockA b;
-            if (!pk7::ReadBlockA(raw, b) || b.species != g_cfg.species) continue;
-            if (g_nHits < 16) { g_hit[g_nHits] = a; g_hitPid[g_nHits] = b.pid; g_nHits++; }
+            u64 blockEnd64 = (u64)mi.base_addr + mi.size;
+            u32 blockEnd = blockEnd64 > rangeEnd ? rangeEnd : (u32)blockEnd64;
+            if (blockEnd <= g_scanAt) blockEnd = g_scanAt + 0x1000;   // never stall
+            if (!Readable(mi)) next = blockEnd;
+            else
+            {
+                u32 room = kScanBytesPerFrame - bytes;
+                next = (blockEnd - g_scanAt > room) ? g_scanAt + room : blockEnd;
+                u32 trueEnd = blockEnd64 > 0xFFFFFFFFull ? 0xFFFFF000u : (u32)blockEnd64;
+                ScanSpan(g_scanAt, next, trueEnd);
+                bytes += next - g_scanAt;
+            }
         }
+        if (next > rangeEnd) next = rangeEnd;
+        g_scanDone += next - g_scanAt;
+        g_scanAt = next;
+        if (g_scanAt >= rangeEnd && ++g_scanRange < kScanRangeCount)
+            g_scanAt = kScanRanges[g_scanRange].start;
     }
-    g_scanAt = end;
-    u32 pct = (u32)((u64)(g_scanAt - kScanStart) * 100 / (kScanEnd - kScanStart));
-    if (pct / 25 != g_lastPct / 25) OSD::Notify(Utils::Format("Scanning... %u%%", (unsigned)pct));
+    u32 pct = (u32)((u64)g_scanDone * 100 / ScanTotal());
+    if (pct / 25 != g_lastPct / 25 && pct < 100) OSD::Notify(Utils::Format("Scanning... %u%%", (unsigned)pct));
     g_lastPct = pct;
-    if (g_scanAt >= kScanEnd) FinishScan();
+    if (g_scanRange >= kScanRangeCount) FinishScan();
 }
 
 // ---------------------------------------------------------------- shiny badge
@@ -373,7 +432,7 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
         if (g_state.active) { OSD::Notify("Stop the hunt (L+Down) before scanning."); return; }
         if (g_scanning) { g_scanning = false; OSD::Notify("Scan cancelled."); return; }
         if (!g_cfg.hasSpecies) { OSD::Notify(g_cfgError); return; }
-        g_scanning = true; g_scanAt = kScanStart; g_nHits = 0; g_lastPct = 0;
+        BeginScan();
         OSD::Notify(Utils::Format("Scanning for species #%u... (L+Left cancels)", (unsigned)g_cfg.species));
         return;
     }

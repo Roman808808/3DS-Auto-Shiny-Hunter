@@ -46,8 +46,19 @@ static void PutMon(u32 slot, u16 species, bool shiny, u16 tid = TID, u16 sid = S
     std::memset(&sim::mem[at], 0, 0x1E4);
     std::memcpy(&sim::mem[at], d, kStoredSize);
 }
+// Writes an encrypted Pokemon at any mapped address (for scanner tests).
+static void PutAt(u32 addr, u16 species, u32 ec)
+{
+    uint8_t d[kStoredSize];
+    for (auto &b : d) b = (uint8_t)rng();
+    d[0] = (u8)ec; d[1] = (u8)(ec >> 8); d[2] = (u8)(ec >> 16); d[3] = (u8)(ec >> 24);
+    wr16(d + 0x08, species); wr16(d + 0x0C, TID); wr16(d + 0x0E, SID);
+    u32 pid = 0x184F7552; std::memcpy(d + 0x18, &pid, 4);
+    Encrypt(d);
+    std::memcpy(reinterpret_cast<void *>((uintptr_t)addr), d, kStoredSize);
+}
 static void ClearSlot(u32 slot) { std::memset(&sim::mem[0x33F7FA44 + (slot - 1) * 0x1E4 - sim::memBase], 0, 0x1E4); }
-static void FreshParty(int n) { std::fill(sim::mem.begin(), sim::mem.end(), 0); for (int s = 1; s <= n; s++) PutMon(s, 10 + s, false); }
+static void FreshParty(int n) { std::memset(sim::mem, 0, sim::memSize); for (int s = 1; s <= n; s++) PutMon(s, 10 + s, false); }
 
 static void WriteIni(const std::string &t, const std::string &path = "/luma/plugins/autoshinyhunter.ini")
 {
@@ -124,6 +135,9 @@ static bool RunUntilReset(u32 limit, std::function<void(u32)> onFrame = nullptr)
 
 int main()
 {
+    sim::mem = sim::Map(sim::memBase, sim::memSize);
+    sim::Map(0x08100000, 0x3000);                 // three mapped heap pages
+    sim::Map(0x08200000, 0x1000, 0);              // mapped but not readable: touching it crashes the test
     TestParser();
     const std::string ini = "species = 772\ntsv = " + std::to_string(MYTSV) + "\n";
 
@@ -135,7 +149,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.0.1 - Ultra Sun") && Saw("Target #772"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.1.0 - Ultra Sun") && Saw("Target #772"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -176,12 +190,16 @@ int main()
     Check(g_state.active, "ignore_shiny_lock overrides");
     Wipe(); WriteIni(ini + "slot = 3\n"); FreshParty(5); Boot(); Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 3 && Saw("Slot 3 holds data"), "occupied manual slot trusted, with a note");
-    Wipe(); WriteIni(ini); FreshParty(5); sim::titleId = 0x0004000000164800ull; Boot(); Press(TOGGLE);
-    Check(!g_state.active && Saw("No party address known for Sun"), "Sun without party_address refused");
+    Wipe(); WriteIni(ini); FreshParty(5); sim::titleId = 0x0004000000164800ull; Boot();
+    Check(Saw("- Sun") && g_party == 0x34195E10 && g_stride == 0x1E4 && !Saw("unconfirmed"), "Sun: built-in address");
+    sim::titleId = 0x0004000000175E00ull; Boot();
+    Check(Saw("- Moon") && g_party == 0x34195E10 && g_stride == 0x1E4 && !Saw("unconfirmed"), "Moon: built-in address");
     sim::titleId = 0x00040000001B5100ull; Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Ultra Moon party address is unconfirmed"), "Ultra Moon warning");
+    Check(!Saw("unconfirmed"), "Ultra Moon confirmed");
     Press(TOGGLE);
-    Check(g_state.active, "Ultra Moon starts when the party checks out");
+    Check(g_state.active, "Ultra Moon starts");
+    sim::titleId = 0x0004000000ABCD00ull; Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("No party address known for this game"), "unknown game without party_address refused");
     sim::titleId = 0x00040000001B5000ull;
 
     std::cout << "leftover data in an empty slot\n";
@@ -252,6 +270,30 @@ int main()
     sim::injectCount = 0;
     for (int i = 0; i < 300; i++) Frame();
     Check(!g_state.active && sim::injectCount == 0 && Saw("Hunt stopped"), "L+Down stops all input");
+
+    std::cout << "scanner covers both ranges\n";
+    Wipe(); WriteIni("species = 725\ntsv = none\n"); FreshParty(5); PutMon(1, 725, false); Boot();
+    PutAt(0x08100040, 725, 0xAAAA0001);            // heap copy
+    PutAt(0x08101000 - 0x40, 725, 0xAAAA0002);     // straddles a page boundary
+    PutAt(0x08103000 - kStoredSize, 725, 0xAAAA0003); // ends exactly at the end of mapped memory
+    Press(Key::L | Key::DPadLeft);
+    u32 frames = 0;
+    while (g_scanning && frames < 5000) { Frame(); frames++; }
+    bool live = false, h1 = false, h2 = false, h3 = false;
+    for (u32 i = 0; i < g_nHits; i++)
+    {
+        if (g_hit[i] == 0x33F7FA44) live = true;
+        if (g_hit[i] == 0x08100040) h1 = true;
+        if (g_hit[i] == 0x08101000 - 0x40) h2 = true;
+        if (g_hit[i] == 0x08103000 - kStoredSize) h3 = true;
+    }
+    std::cout << "    (" << frames << " frames, " << g_nHits << " hits)\n";
+    Check(!g_scanning && g_nHits == 4, "scan finishes with 4 hits");
+    Check(live && Saw("33F7FA44  PID") && Saw("(party slot 1)"), "live party hit labelled");
+    Check(h1 && h2 && h3, "heap hits found, including across a page boundary and at the edge");
+    Check(frames < 50, "unmapped memory is skipped quickly");
+    Check(Saw("Scan done: 4 hit(s)") && Saw("08102F18  PID"), "result messages");
+    Check(g_scanDone == ScanTotal(), "progress reaches exactly 100%");
 
     std::cout << (g_fail ? "FAILED: " : "ALL PASSED") << (g_fail ? std::to_string(g_fail) : "") << "\n";
     return g_fail ? 1 : 0;

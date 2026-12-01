@@ -8,13 +8,27 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include <cstdlib>
+#include <sys/mman.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
 
 namespace CTRPluginFramework { struct Screen; }
 
 namespace sim {
 inline u32 memBase = 0x33F70000, memSize = 0x20000;
-inline std::vector<u8> mem(0x20000, 0);
+inline u8 *mem = nullptr;   // party region, mapped by the test at memBase
+// Fake game memory lives at the real 3DS addresses, so the scanner's direct reads work.
+struct Region { u32 base, size; u8 *ptr; u32 perm; };   // perm: 1 read, 2 write
+inline std::vector<Region> regions;
+inline u8 *Map(u32 base, u32 size, u32 perm = 3)
+{
+    void *want = reinterpret_cast<void *>((uintptr_t)base);
+    int prot = perm ? (PROT_READ | PROT_WRITE) : PROT_NONE;   // perm 0: any read crashes the test
+    void *p = mmap(want, size, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p != want) { std::perror("mmap"); std::exit(3); }
+    regions.push_back({ base, size, (u8 *)p, perm });
+    return (u8 *)p;
+}
 inline std::vector<std::string> notes;
 inline u32 keysDown = 0, injected = 0, injectCount = 0, resetPresses = 0;
 inline std::string root = "/tmp/shsim";
@@ -32,8 +46,9 @@ struct Controller {
 };
 struct Process {
     static bool Read32(u32 a, u32 &v) {
-        if (a < sim::memBase || a + 4 > sim::memBase + sim::memSize) return false;
-        std::memcpy(&v, &sim::mem[a - sim::memBase], 4); return true;
+        for (const sim::Region &r : sim::regions)
+            if (r.perm && a >= r.base && (u64)a + 4 <= (u64)r.base + r.size) { std::memcpy(&v, r.ptr + (a - r.base), 4); return true; }
+        return false;
     }
     static u64 GetTitleID() { return sim::titleId; }
 };
