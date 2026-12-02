@@ -24,6 +24,7 @@ struct Config
     uint32_t timeoutSeconds = 45;     // longest a run may take before it counts as stuck
     uint32_t maxTimeoutRetries = 2;   // timeout resets allowed in a row before stopping
     bool     ignoreShinyLock = false;
+    bool     shinyBadge = true;       // show the SHINY! badge when a shiny is found
 };
 
 struct ParseResult
@@ -61,6 +62,13 @@ inline bool ToU32(const std::string &s, uint32_t &out)
     return true;
 }
 inline std::string Line(int n) { return "line " + std::to_string(n) + ": "; }
+// yes/no, true/false or 1/0. Returns false if the value is none of these.
+inline bool ToBool(const std::string &lval, bool &out)
+{
+    if (lval == "1" || lval == "yes" || lval == "true")  { out = true;  return true; }
+    if (lval == "0" || lval == "no"  || lval == "false") { out = false; return true; }
+    return false;
+}
 
 } // namespace detail
 
@@ -153,9 +161,11 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         }
         else if (key == "ignore_shiny_lock")
         {
-            if (lval == "1" || lval == "yes" || lval == "true") cfg.ignoreShinyLock = true;
-            else if (lval == "0" || lval == "no" || lval == "false") cfg.ignoreShinyLock = false;
-            else bad("yes or no");
+            if (!ToBool(lval, cfg.ignoreShinyLock)) bad("yes or no");
+        }
+        else if (key == "shiny_badge")
+        {
+            if (!ToBool(lval, cfg.shinyBadge)) bad("yes or no");
         }
         else r.warnings.push_back(Line(n) + "unknown key '" + key + "' ignored");
     }

@@ -118,6 +118,12 @@ static void TestParser()
     Check(!r.Ok(), "unaligned address refused");
     r = hunt::ParseConfig("species = 772\nno equals sign\n", c);
     Check(!r.Ok() && r.errors[0].rfind("line 2", 0) == 0, "line numbers in errors");
+    r = hunt::ParseConfig("species = 772\nshiny_badge = no\n", c);
+    Check(r.Ok() && !c.shinyBadge, "shiny_badge = no");
+    r = hunt::ParseConfig("species = 772\n", c);
+    Check(r.Ok() && c.shinyBadge, "shiny_badge defaults to yes");
+    r = hunt::ParseConfig("species = 772\nshiny_badge = maybe\n", c);
+    Check(!r.Ok(), "shiny_badge = maybe refused");
     Check(hunt::ShinyLockedName(785) && !hunt::ShinyLockedName(772) && !hunt::ShinyLockedName(25), "lock list");
 }
 
@@ -149,7 +155,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.1.0 - Ultra Sun") && Saw("Target #772"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.1.1 - Ultra Sun") && Saw("Target #772"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -178,6 +184,18 @@ int main()
     Check(!g_state.active && Saw("Shiny lock is on"), "can't start while locked");
     Press(UNLOCK);
     Check(!g_state.found, "L+Up clears the lock");
+
+    std::cout << "shiny_badge = no\n";
+    Wipe(); WriteIni(ini + "shiny_badge = no\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
+    Check(!reset && g_state.found && Saw("SHINY after"), "shiny still locks and announces");
+    Check(!sim::osd(top), "badge not drawn");
+    Press(Key::L | Key::DPadRight);
+    Check(sim::osd(top), "L+Right shows it");
+    Press(Key::L | Key::DPadRight);
+    Check(!sim::osd(top), "L+Right hides it again");
+    FreshParty(5); Boot();
+    Check(Saw("SHINY LOCK ON") && !sim::osd(top), "stays hidden after a reboot");
 
     std::cout << "refusals\n";
     Wipe(); WriteIni(ini); FreshParty(6); Boot(); Press(TOGGLE);

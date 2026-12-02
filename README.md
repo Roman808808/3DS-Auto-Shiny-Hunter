@@ -16,7 +16,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
 | Ultra Sun (digital) and Ultra Moon (cartridge) | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
-| Static / wild encounters | Not in v1.1.0 (gifts only) |
+| Static / wild encounters | Not in v1.1.1 (gifts only) |
 
 ## Requirements
 
@@ -33,7 +33,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
 3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below).
-4. Start the game. An "Auto Shiny Hunter 1.1.0" message confirms the plugin loaded.
+4. Start the game. An "Auto Shiny Hunter 1.1.1" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
 
@@ -90,6 +90,7 @@ The plugin looks in `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/
 | `timeout_seconds` | `45` | Longest a run may take before it counts as stuck. The plugin also learns your usual time and shortens this |
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops. `0` stops on the first one |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species listed below |
+| `shiny_badge` | `yes` | Shows the small SHINY! badge when a shiny is found. `no` keeps it hidden; L + D-Pad Right still shows it. The text messages appear either way |
 
 Changing `species` starts a fresh reset count. A "shiny found" lock is never cleared automatically.
 

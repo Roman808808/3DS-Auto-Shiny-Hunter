@@ -5,7 +5,7 @@
 // Controls
 //   L + D-Pad Down  : start / stop the hunt (starts stopped)
 //   L + D-Pad Up    : clear the "shiny found" lock
-//   L + D-Pad Right : hide / show the "SHINY!" badge
+//   L + D-Pad Right : hide / show the "SHINY!" badge (shiny_badge = no starts it hidden)
 //   L + D-Pad Left  : scan memory for the target species (hunt must be stopped)
 
 #include <3ds.h>
@@ -18,7 +18,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.1.0";
+static const char *kVersion = "1.1.1";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -384,7 +384,8 @@ static void ScanStep(void)
 
 // ---------------------------------------------------------------- shiny badge
 // One small dark box, a gold outline and one word, top screen only, only while the shiny
-// lock is on. Nothing is drawn during the hunt. L + D-Pad Right hides it.
+// lock is on. Nothing is drawn during the hunt. L + D-Pad Right hides or shows it;
+// shiny_badge = no in the ini makes it start hidden.
 static bool g_badgeHidden = false;
 static const Color kGold = Color(255, 210, 0), kInk = Color(18, 18, 38);
 
@@ -418,7 +419,7 @@ static void LockShiny(const pk7::BlockA &a)
     g_state.active = 0;
     g_state.foundPid = a.pid;
     SaveState();
-    g_badgeHidden = false; g_nag = 0;
+    g_badgeHidden = !g_cfg.shinyBadge; g_nag = 0;
     OSD::Notify(Utils::Format("SHINY after %u resets! Save your game.", (unsigned)g_state.resets));
 }
 static void BeginReset(void) { g_stage = Stage::Reset; g_frames = 0; }
@@ -574,6 +575,7 @@ int main(void)
 
     std::vector<std::string> warnings;
     LoadConfig(warnings);
+    g_badgeHidden = !g_cfg.shinyBadge;
     LoadState();
     LoadTiming();
 
