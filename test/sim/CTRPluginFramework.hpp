@@ -60,10 +60,10 @@ struct OSD {
 };
 struct Utils { static std::string Format(const char *f, ...) { char b[512]; va_list a; va_start(a,f); vsnprintf(b,512,f,a); va_end(a); return b; } };
 struct File {
-    enum { READ=1, WRITE=2, CREATE=4, RWC=7, TRUNCATE=8 };
+    enum { READ=1, WRITE=2, CREATE=4, RWC=7, APPEND=8, TRUNCATE=16 };
     FILE *fp = nullptr;
     static int Open(File &f, const std::string &p, int mode) {
-        f.fp = std::fopen(sim::Path(p).c_str(), (mode & TRUNCATE) ? "wb" : "rb");
+        f.fp = std::fopen(sim::Path(p).c_str(), (mode & TRUNCATE) ? "wb" : (mode & APPEND) ? "ab" : "rb");
         return f.fp ? 0 : -1;
     }
     u64 GetSize() const { long c = std::ftell(fp); std::fseek(fp, 0, SEEK_END); long s = std::ftell(fp); std::fseek(fp, c, SEEK_SET); return (u64)s; }

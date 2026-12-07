@@ -16,7 +16,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
 | Ultra Sun and Ultra Moon | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
-| Static / wild encounters | Not in v1.1.1 (gifts only) |
+| Static / wild encounters | Not in v1.1.2 (gifts only) |
 
 ## Requirements
 
@@ -32,8 +32,8 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
    - Moon: `/luma/plugins/0004000000175E00/`
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
-3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below). For Type: Null, Poipole or Partner Cap Pikachu, you can use a ready-made file from the [`examples`](examples) folder instead: rename it to `autoshinyhunter.ini`.
-4. Start the game. An "Auto Shiny Hunter 1.1.1" message confirms the plugin loaded.
+3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below). For Type: Null, Poipole or Partner Cap Pikachu, you can use a ready-made file from the [`examples`](examples) folder instead: rename it to `autoshinyhunter.ini`, and in the Type: Null and Poipole files change `tsv = none` to your own TSV (PKSM shows it). The Partner Cap Pikachu file already has the right TSV (1009), so leave it as is.
+4. Start the game. An "Auto Shiny Hunter 1.1.2" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
 
@@ -48,7 +48,8 @@ The plugin then:
 - mashes A (5 presses a second) until the gift shows up in the party,
 - shows `Reset N - not shiny` and soft-resets (L + R + Start) if it isn't shiny,
 - resumes by itself after the game reloads, back at step 4,
-- on a shiny, stops all input, shows a small **SHINY!** badge in the corner, and reminds you every 30 seconds to save.
+- on a shiny, stops all input, shows a small **SHINY!** badge in the corner, and reminds you every 30 seconds to save,
+- and records the hunt in `/luma/plugins/completed_hunts_log.txt`: date and time (from the 3DS clock), game, species, number of resets, PID and EC. Every game adds to the same file.
 
 Watch the first few loops to confirm you see `Reset 1 - not shiny`, `Reset 2 ...` and so on.
 

@@ -1,0 +1,35 @@
+# Changelog
+
+## 1.1.2 (unreleased)
+
+### Added
+- Completed hunts log: every shiny found adds a line to `/luma/plugins/completed_hunts_log.txt` with the date and time (from the 3DS clock), game, species, number of resets, PID and EC. All games share the same file, and it's only written when a shiny is found.
+
+## 1.1.1 (2026-12-01)
+
+### Added
+- `shiny_badge = yes/no` option. With `no`, the SHINY! badge starts hidden when a shiny is found; L + D-Pad Right still shows it.
+
+## 1.1.0 (2026-12-01)
+
+### Added
+- Sun and Moon support, with their party address built in.
+- The scanner also covers the game's main heap (`0x08000000`–`0x10000000`), and keeps up to 32 hits.
+
+### Fixed
+- The game could crash (data abort) during a scan if it had freed memory the scanner was about to read. Memory is now checked right before it's read.
+- The scanner missed a Pokémon sitting at the very end of a block of memory.
+
+### Changed
+- Scans skip unmapped memory in one step, so they finish faster.
+- Ultra Moon's party address is confirmed on hardware.
+
+## 1.0.0 (2026-11-30)
+
+First release.
+
+- Soft-resets gift Pokémon in Ultra Sun and Ultra Moon and stops on a shiny, checking the gift straight from memory.
+- Settings in `autoshinyhunter.ini`: species, TSV check, party slot, timing and more.
+- Picks the empty party slot automatically, or uses `slot`; handles leftover data in empty party slots.
+- Shiny lock saved to the SD card, kill switch, and safety checks before starting (unloaded save, full party, shiny-locked species).
+- Built-in memory scanner for finding addresses on other game versions.

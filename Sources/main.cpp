@@ -18,7 +18,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.1.1";
+static const char *kVersion = "1.1.2";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -413,12 +413,53 @@ static void Stop(const std::string &why)
     g_frames = 0;
     OSD::Notify(why);
 }
-static void LockShiny(const pk7::BlockA &a)
+// ---------------------------------------------------------------- completed hunts log
+// One line per shiny found, appended to a single file shared by all games. Written once,
+// when the shiny is found; nothing is written during the hunt.
+static const char *kHuntLogPath = "/luma/plugins/completed_hunts_log.txt";
+
+// The 3DS clock as "YYYY-MM-DD HH:MM". osGetTime() counts milliseconds since 1900-01-01.
+static std::string NowText(void)
+{
+    uint64_t secs = osGetTime() / 1000;
+    int64_t days = (int64_t)(secs / 86400) - 25567 + 719468;   // shift to 0000-03-01 for the date math
+    uint32_t sod = (uint32_t)(secs % 86400);
+    int64_t era = (days >= 0 ? days : days - 146096) / 146097;
+    uint32_t doe = (uint32_t)(days - era * 146097);
+    uint32_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    uint32_t mp = (5 * doy + 2) / 153;
+    uint32_t d = doy - (153 * mp + 2) / 5 + 1;
+    uint32_t m = mp < 10 ? mp + 3 : mp - 9;
+    int64_t y = (int64_t)yoe + era * 400 + (m <= 2 ? 1 : 0);
+    return Utils::Format("%04d-%02u-%02u %02u:%02u", (int)y, (unsigned)m, (unsigned)d,
+                         (unsigned)(sod / 3600), (unsigned)(sod / 60 % 60));
+}
+
+static void LogCompletedHunt(const pk7::BlockA &a, u32 ec)
+{
+    File f;
+    bool isNew = File::Open(f, kHuntLogPath, File::READ) != 0;
+    if (!isNew) f.Close();
+    if (File::Open(f, kHuntLogPath, File::WRITE | File::CREATE | File::APPEND) != 0) return;
+    std::string text;
+    if (isNew)
+        text = "Auto Shiny Hunter - completed hunts (date and time from the 3DS clock)\n"
+               "Date              Game         Species  Resets  PID       EC\n";
+    std::string game = g_game ? g_game->name : Hex64(g_titleId);
+    text += Utils::Format("%s  %-11s  #%-6u  %-6u  %08X  %08X\n", NowText().c_str(), game.c_str(),
+                          (unsigned)a.species, (unsigned)g_state.resets, (unsigned)a.pid, (unsigned)ec);
+    f.Write(text.c_str(), text.size());
+    f.Close();
+}
+
+static void LockShiny(const pk7::BlockA &a, u32 ec)
 {
     g_state.found = 1;
     g_state.active = 0;
     g_state.foundPid = a.pid;
     SaveState();
+    LogCompletedHunt(a, ec);
     g_badgeHidden = !g_cfg.shinyBadge; g_nag = 0;
     OSD::Notify(Utils::Format("SHINY after %u resets! Save your game.", (unsigned)g_state.resets));
 }
@@ -473,7 +514,7 @@ static bool HandleTimeout(void)
     {
         bool isNew = ec != g_state.lastEc;
         g_state.lastEc = ec;
-        if (IsShiny(a)) { LockShiny(a); return true; }
+        if (IsShiny(a)) { LockShiny(a, ec); return true; }
         if (isNew) g_state.resets++;
         g_state.timeoutStreak = 0;
         SaveState();
@@ -538,7 +579,7 @@ static void HuntCallback(void)
         {
             g_state.lastEc = ec;
             g_state.viaPreview = viaPreview;
-            if (IsShiny(a)) { LockShiny(a); return; }
+            if (IsShiny(a)) { LockShiny(a, ec); return; }
             RecordArrival(g_frames);
             g_state.resets++;
             g_state.timeoutStreak = 0;

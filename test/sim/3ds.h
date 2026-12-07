@@ -10,6 +10,8 @@ struct MemInfo { u32 base_addr, size, perm, state; };
 struct PageInfo { u32 flags; };
 
 inline int g_queryCount = 0;
+inline uint64_t simTimeMs = 4005588600000ull;   // 2026-12-06 23:30:00
+inline uint64_t osGetTime(void) { return simTimeMs; }
 
 // Like the real call: returns the block containing addr, or the free gap around it.
 inline Result svcQueryMemory(MemInfo *mi, PageInfo *pi, u32 addr)

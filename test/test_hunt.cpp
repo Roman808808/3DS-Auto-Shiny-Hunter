@@ -82,6 +82,22 @@ static void Press(u32 combo) { Frame(combo); Frame(0); }
 static bool Saw(const std::string &s) { for (auto &n : sim::notes) if (n.find(s) != std::string::npos) return true; return false; }
 static void Dump() { for (auto &n : sim::notes) std::cout << "    | " << n << "\n"; }
 
+static std::string ReadFile(const std::string &path)
+{
+    FILE *f = std::fopen(sim::Path(path).c_str(), "rb");
+    if (!f) return "";
+    std::string t; char b[512]; size_t n;
+    while ((n = std::fread(b, 1, sizeof b, f)) > 0) t.append(b, n);
+    std::fclose(f);
+    return t;
+}
+static int Count(const std::string &t, const std::string &sub)
+{
+    int c = 0;
+    for (size_t p = t.find(sub); p != std::string::npos; p = t.find(sub, p + 1)) c++;
+    return c;
+}
+
 static int g_fail = 0;
 static void Check(bool ok, const char *what) { std::cout << (ok ? "  ok   " : "  FAIL ") << what << "\n"; if (!ok) { g_fail++; Dump(); } }
 
@@ -155,7 +171,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.1.1 - Ultra Sun") && Saw("Target #772"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.1.2 - Ultra Sun") && Saw("Target #772"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -288,6 +304,38 @@ int main()
     sim::injectCount = 0;
     for (int i = 0; i < 300; i++) Frame();
     Check(!g_state.active && sim::injectCount == 0 && Saw("Hunt stopped"), "L+Down stops all input");
+
+    std::cout << "completed hunts log\n";
+    Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(ReadFile(kHuntLogPath).empty(), "no log before a shiny");
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, false); });
+    Check(ReadFile(kHuntLogPath).empty(), "non-shiny resets write nothing");
+    FreshParty(5); Boot();
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true, TID, SID, 0xC0FFEE01); });
+    std::string log = ReadFile(kHuntLogPath);
+    std::cout << log;
+    Check(Count(log, "completed hunts") == 1 && Count(log, "Date ") == 1, "header written once");
+    Check(log.find("2026-12-06 23:30  Ultra Sun    #772     1       ") != std::string::npos && log.find("C0FFEE01") != std::string::npos,
+          "line has date, game, species, resets, EC");
+    for (int i = 0; i < 600; i++) Frame();
+    FreshParty(5); Boot();
+    for (int i = 0; i < 600; i++) Frame();
+    Check(Count(ReadFile(kHuntLogPath), "\n2026") == 1, "logged once, not on reminders or reboots");
+    Press(UNLOCK);
+    WriteIni("species = 25\ntsv = none\n"); sim::titleId = 0x0004000000164800ull; Boot();
+    Check(g_party == 0x34195E10, "now Sun");
+    // Sun's party isn't in the fake memory; use a party_address override that is
+    WriteIni("species = 25\ntsv = none\nparty_address = 0x33F7FA44\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    ::simTimeMs = 3160814700000ull;   // 2000-02-29 12:05
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 25, true); });
+    log = ReadFile(kHuntLogPath);
+    std::cout << log;
+    Check(Count(log, "completed hunts") == 1 && log.find("2000-02-29 12:05  Sun          #25 ") != std::string::npos,
+          "second hunt appended (other game, leap day)");
+    sim::titleId = 0x00040000001B5000ull;
+    ::simTimeMs = 3918240000000ull; Check(NowText() == "2024-03-01 00:00", "date: 2024-03-01");
+    ::simTimeMs = 3155673540000ull; Check(NowText() == "1999-12-31 23:59", "date: 1999-12-31");
+    ::simTimeMs = 4005588600000ull;
 
     std::cout << "scanner covers both ranges\n";
     Wipe(); WriteIni("species = 725\ntsv = none\n"); FreshParty(5); PutMon(1, 725, false); Boot();
