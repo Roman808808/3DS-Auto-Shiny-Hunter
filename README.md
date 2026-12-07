@@ -89,7 +89,7 @@ The plugin looks in `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/
 | `press_frames` | `4` | Frames each A press is held. Must be smaller than `mash_interval` |
 | `timeout_seconds` | `45` | Longest a run may take before it counts as stuck. The plugin also learns your usual time and shortens this |
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops. `0` stops on the first one |
-| `ignore_shiny_lock` | `no` | `yes` lets you start on a species listed below |
+| `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked. It names the species when it refuses |
 | `shiny_badge` | `yes` | Shows the small SHINY! badge when a shiny is found. `no` keeps it hidden; L + D-Pad Right still shows it. The text messages appear either way |
 
 Changing `species` starts a fresh reset count. A "shiny found" lock is never cleared automatically.
@@ -100,11 +100,6 @@ Changing `species` starts a fresh reset count. A "shiny found" lock is never cle
 - **Re-checks every party slot** before a timeout reset, in case the gift landed somewhere unexpected. Pokémon that were already in your party when you started are ignored.
 - **Shiny lock** is saved to the SD card. While it's on, the plugin presses nothing, even after a restart.
 - **Retries resets** until one takes, so a reset pressed during an animation isn't lost.
-
-## Shiny-locked species
-
-These can't be shiny from gifts or static encounters in Gen 7, so the plugin refuses them: Zygarde, Tapu Koko, Tapu Lele, Tapu Bulu, Tapu Fini, Cosmog, Cosmoem, Solgaleo, Lunala, Necrozma, Magearna, Marshadow, Zeraora. Type: Null is not on the list.
-
 
 ## Speed-up: preview address
 
@@ -126,6 +121,26 @@ A game version where the start check reports "No Pokemon in party slot 1" needs 
 5. Set both, set `species` back to your target, and restart the game.
 
 Please open an issue with the addresses so the version can be added to the built-in table.
+
+## Troubleshooting
+
+| What you see | What it means and what to do |
+|---|---|
+| No "Auto Shiny Hunter" message when the game starts | The plugin didn't load. Check that the plugin loader is on in Rosalina, the .3gx is in the right title ID folder, and it's the only .3gx there |
+| `No autoshinyhunter.ini found...` | Put `autoshinyhunter.ini` in `/luma/plugins/` or the game's plugin folder |
+| `autoshinyhunter.ini: line N: ...` | That line has a mistake; the message says what's expected. Fix it and restart the game |
+| `... can't be shiny from gifts in Gen 7. Hunt refused.` | That species is shiny-locked, so hunting it can't succeed. Check `species` |
+| `No Pokemon in party slot 1 at ...` | Load your save before starting the hunt. If you did, your game version needs `party_address` (see [Other versions](#other-versions)) |
+| `Party reads as full...` | An empty slot still holds data from a Pokémon that left your party. Set `slot` to the number of the slot that's empty in-game |
+| `Slot N holds data... Watching it anyway.` | Normal when `slot` is set and that slot has leftover data. The hunt works as usual |
+| `Stopped: the gift's TSV is X, autoshinyhunter.ini says Y.` | `tsv` doesn't match the gift. In-game gifts carry your TSV; Partner Cap Pikachu carries 1009. Fix `tsv`, or set it to `none` |
+| `Timed out (1/2): ... Resetting.` | The gift didn't appear in time. Once in a while is normal (slow loads). If it happens every run, check that the gift lands in your party and raise `timeout_seconds` |
+| `Stopped after repeated timeouts: ...` | Several runs in a row went nowhere. The reason at the end says why. Watch one run to see where it gets stuck |
+| `Reset didn't take after 30 s - re-checking.` | The soft reset was blocked, often by an animation. It retries by itself |
+| The hunt starts again after a restart | Expected: it resumes after every reset. Press L + D-Pad Down to stop it |
+| `Shiny lock is on. L+Up clears it.` | A shiny was found earlier. Save your game, then press L + D-Pad Up to hunt again |
+| The game crashes during a scan (data abort) | Fixed in v1.1.0. Update the plugin |
+| Windows offers to scan and fix the SD card | The 3DS was switched off without a clean shutdown. Back up the card, let Windows fix it, and turn the 3DS off from the power menu |
 
 ## Building from source
 
