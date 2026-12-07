@@ -32,7 +32,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
    - Moon: `/luma/plugins/0004000000175E00/`
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
-3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below).
+3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below). For Type: Null, Poipole or Partner Cap Pikachu, you can use a ready-made file from the [`examples`](examples) folder instead: rename it to `autoshinyhunter.ini`.
 4. Start the game. An "Auto Shiny Hunter 1.1.1" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
