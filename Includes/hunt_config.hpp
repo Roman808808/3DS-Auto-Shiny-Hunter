@@ -25,6 +25,8 @@ struct Config
     uint32_t maxTimeoutRetries = 2;   // timeout resets allowed in a row before stopping
     bool     ignoreShinyLock = false;
     bool     shinyBadge = true;       // show the SHINY! badge when a shiny is found
+    bool     battle = false;          // mode = battle: static encounters, read from battle memory
+    uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
 };
 
 struct ParseResult
@@ -115,8 +117,14 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         }
         else if (key == "mode")
         {
-            if (lval == "battle") r.errors.push_back(Line(n) + "battle mode isn't in v1 yet; only mode = gift");
-            else if (lval != "gift") bad("gift");
+            if (lval == "battle") cfg.battle = true;
+            else if (lval == "gift") cfg.battle = false;
+            else bad("gift or battle");
+        }
+        else if (key == "battle_address")
+        {
+            if (!num || (v != 0 && (v < 0x08000000 || (v & 3)))) bad("0 or a 4-byte-aligned hex address");
+            else cfg.battleAddress = v;
         }
         else if (key == "slot")
         {
@@ -182,20 +190,29 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
 }
 
 // ---------------------------------------------------------------- games
+// The opponent in a static encounter is copied to several places in battle memory. The
+// plugin watches all of them and reacts to whichever the game writes first.
+static const uint32_t kUsumBattle[] = { 0x3002F9A0, 0x30030544, 0x3254F4AC, 0x32991CBC, 0x32993404 };
+static const uint32_t kMaxBattleCopies = 5;
+
 struct Game
 {
-    uint64_t    titleId;
-    const char *name;
-    uint32_t    party;      // live party slot 1; 0 = not known yet
-    uint32_t    stride;
-    bool        verified;   // confirmed on hardware
+    uint64_t        titleId;
+    const char     *name;
+    uint32_t        party;           // live party slot 1; 0 = not known yet
+    uint32_t        stride;
+    bool            verified;        // party address confirmed on hardware
+    const uint32_t *battle;          // battle copies of the opponent; nullptr = not known
+    uint32_t        nBattle;
+    bool            battleVerified;  // battle addresses confirmed on hardware
+    bool            ubLocked;        // Ultra Beast static encounters can't be shiny
 };
 
 static const Game kGames[] = {
-    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true },
-    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true },
-    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true },
-    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true },
+    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, false, false },  // battle: assumed same as Ultra Moon
+    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false },
+    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true  },
+    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true  },
 };
 
 inline const Game *FindGame(uint64_t tid)
@@ -219,5 +236,8 @@ inline const char *ShinyLockedName(uint16_t species)
     for (const Locked &l : kShinyLocked) if (l.species == species) return l.name;
     return nullptr;
 }
+
+// Nihilego to Guzzlord: shiny-locked as static encounters in Sun and Moon only.
+inline bool IsSunMoonUltraBeast(uint16_t species) { return species >= 793 && species <= 799; }
 
 } // namespace hunt

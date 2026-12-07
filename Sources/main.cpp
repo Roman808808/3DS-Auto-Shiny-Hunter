@@ -1,4 +1,5 @@
-// main.cpp — Auto Shiny Hunter v1.1: soft-reset hunts for gift Pokémon in Pokémon Sun, Moon, Ultra Sun and Ultra Moon.
+// main.cpp — Auto Shiny Hunter v1.2: soft-reset hunts for gift Pokémon and static encounters
+// in Pokémon Sun, Moon, Ultra Sun and Ultra Moon.
 // 3GX plugin for Luma3DS, built with CTRPluginFramework. Settings come from autoshinyhunter.ini on the
 // SD card, so nothing has to be recompiled. See README.md for setup.
 //
@@ -18,7 +19,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.1.2";
+static const char *kVersion = "1.2.0";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -36,6 +37,7 @@ static const u32 kResetReleaseFrames = 20;
 static const u32 kResetGiveUpFrames  = 1800;
 static const u32 kDefaultStride      = 0x1E4;
 static const u32 kNagFrames          = 1800;   // repeat the "save your game" reminder every 30 s
+static const u32 kBattleSlot         = 7;      // watchSlot value meaning "battle mode"
 
 // ---------------------------------------------------------------- config and game
 static hunt::Config      g_cfg;
@@ -45,6 +47,7 @@ static std::string       g_cfgPath;
 static const hunt::Game *g_game = nullptr;
 static u64               g_titleId = 0;
 static u32               g_party = 0, g_stride = 0;
+static u32               g_battle[hunt::kMaxBattleCopies], g_nBattle = 0;   // battle copies to watch
 static std::string       g_dir, g_statePath, g_timingPath, g_scanPath;
 
 static std::string Hex64(u64 v) { return Utils::Format("%08X%08X", (unsigned)(v >> 32), (unsigned)(v & 0xFFFFFFFF)); }
@@ -83,6 +86,12 @@ static void LoadConfig(std::vector<std::string> &warnings)
     else if (g_game)        { g_party = g_game->party;      g_stride = g_game->stride; }
     if (!g_stride && g_cfg.partyStride) g_stride = g_cfg.partyStride;
     if (!g_stride) g_stride = kDefaultStride;
+
+    // Battle copies: the config's single address overrides the built-in list.
+    g_nBattle = 0;
+    if (g_cfg.battleAddress) g_battle[g_nBattle++] = g_cfg.battleAddress;
+    else if (g_game && g_game->battle)
+        for (u32 i = 0; i < g_game->nBattle && i < hunt::kMaxBattleCopies; i++) g_battle[g_nBattle++] = g_game->battle[i];
 }
 
 static u32 SlotAddr(u32 slot) { return (g_party && slot >= 1 && slot <= 6) ? g_party + (slot - 1) * g_stride : 0; }
@@ -91,9 +100,9 @@ static u32 SlotAddr(u32 slot) { return (g_party && slot >= 1 && slot <= 6) ? g_p
 struct HuntState
 {
     u32 magic, species, active, found, resets, lastEc, foundPid, timeoutStreak;
-    u32 watchSlot;      // 1-6, chosen when the hunt starts
+    u32 watchSlot;      // 1-6, chosen when the hunt starts; 7 = battle mode
     u32 viaPreview;
-    u32 startEc[6];     // party ECs when the hunt started; those Pokémon are never "new"
+    u32 startEc[6];     // ECs in the watched memory when the hunt started; those are never "new"
 };
 static const u32 kMagic = 0x53484E31;   // "SHN1"
 static HuntState g_state;
@@ -173,18 +182,55 @@ static Raw ReadRaw(u32 addr, pk7::BlockA &out, u32 &ec)
 
 enum class Mon { Empty, Other, New, ReadFail, WrongOt };
 
-static Mon Classify(u32 addr, pk7::BlockA &out, u32 &ec, bool ignoreLastEc)
+// Cheap first look: two 32-bit reads give the EC and the target-or-not species word.
+// Only a new EC with the target species gets the full 0xE8-byte read and checksum.
+static bool PeekAt(u32 addr, u32 &ec, u16 &species)
 {
+    u32 w;
+    if (!addr || !Process::Read32(addr, ec) || !Process::Read32(addr + pk7::SpeciesOffset(ec), w)) return false;
+    species = pk7::PeekSpeciesWord(ec, (u16)w);
+    return true;
+}
+
+// startEc: the EC that was at this address when the hunt started (0 = none). Data that was
+// already there (leftover party data, an old battle) is never the target.
+static Mon ClassifyAt(u32 addr, u32 startEc, pk7::BlockA &out, u32 &ec, bool ignoreLastEc)
+{
+    u16 species = 0;
+    if (!PeekAt(addr, ec, species)) return Mon::ReadFail;
+    if (startEc && ec == startEc) return Mon::Empty;
+    if (!ignoreLastEc && ec == g_state.lastEc) return Mon::Empty;
+    if (species != g_cfg.species && ec == 0) return Mon::Empty;
+
     Raw r = ReadRaw(addr, out, ec);
     if (r == Raw::ReadFail) return Mon::ReadFail;
-    if (r == Raw::Invalid) return Mon::Empty;
-    // Leftover data that was in the watched slot when the hunt started is never the gift.
-    u32 w = g_state.watchSlot;
-    if (w >= 1 && w <= 6 && addr == SlotAddr(w) && g_state.startEc[w - 1] && ec == g_state.startEc[w - 1]) return Mon::Empty;
+    if (r == Raw::Invalid) return Mon::Empty;                  // empty, or still being written
+    if (startEc && ec == startEc) return Mon::Empty;           // re-checked: the EC may have just changed
     if (!ignoreLastEc && ec == g_state.lastEc) return Mon::Empty;
     if (out.species != g_cfg.species) return Mon::Other;
     if (g_cfg.hasTsv && pk7::Tsv(out.tid, out.sid) != g_cfg.tsv) return Mon::WrongOt;
     return Mon::New;
+}
+
+static Mon Classify(u32 addr, pk7::BlockA &out, u32 &ec, bool ignoreLastEc)
+{
+    u32 w = g_state.watchSlot, start = 0;
+    if (w >= 1 && w <= 6 && addr == SlotAddr(w)) start = g_state.startEc[w - 1];
+    return ClassifyAt(addr, start, out, ec, ignoreLastEc);
+}
+
+// Battle mode: every battle copy of the opponent, first new target wins. The stored TID/SID
+// are the player's, so the shiny check never depends on the tsv setting.
+static Mon ReadBattle(pk7::BlockA &out, u32 &ec, bool ignoreLastEc = false)
+{
+    Mon seen = Mon::Empty;
+    for (u32 i = 0; i < g_nBattle; i++)
+    {
+        Mon r = ClassifyAt(g_battle[i], g_state.startEc[i], out, ec, ignoreLastEc);
+        if (r == Mon::New || r == Mon::WrongOt) return r;
+        if (r == Mon::Other || (r == Mon::ReadFail && seen != Mon::Other)) seen = r;
+    }
+    return seen;
 }
 
 // Preview copy first (earlier), then the watched party slot.
@@ -225,12 +271,38 @@ static bool IsShiny(const pk7::BlockA &a) { return pk7::Psv(a.pid) == pk7::Tsv(a
 // Checks run when the hunt is switched on. Returns an error, or "" with watchSlot chosen.
 // Empty party slots can still hold the old data of a Pokemon that left the party, so a
 // slot set in the ini is trusted even if it reads as occupied (with a note).
+static std::string BattleStartChecks(void)
+{
+    if (g_game && g_game->ubLocked && hunt::IsSunMoonUltraBeast(g_cfg.species) && !g_cfg.ignoreShinyLock)
+        return Utils::Format("Ultra Beasts (#%u) can't be shiny as static encounters in %s. Hunt refused.",
+                             (unsigned)g_cfg.species, g_game->name);
+    if (!g_nBattle)
+        return Utils::Format("Battle mode doesn't know %s's battle memory yet. Set battle_address (see README).",
+                             g_game ? g_game->name : "this game");
+    if (g_party)
+    {
+        pk7::BlockA a;
+        u32 ec = 0;
+        if (ReadRaw(SlotAddr(1), a, ec) != Raw::Valid)
+            return "Load your save first, then start the hunt in front of the encounter.";
+    }
+    std::memset(g_state.startEc, 0, sizeof(g_state.startEc));
+    for (u32 i = 0; i < g_nBattle; i++)
+    {
+        u32 ec = 0;
+        if (Process::Read32(g_battle[i], ec)) g_state.startEc[i] = ec;   // an old battle's leftovers
+    }
+    g_state.watchSlot = kBattleSlot;
+    return "";
+}
+
 static std::string StartChecks(std::string &note)
 {
     if (!g_cfgOk) return g_cfgError;
     const char *locked = hunt::ShinyLockedName(g_cfg.species);
     if (locked && !g_cfg.ignoreShinyLock)
-        return Utils::Format("%s (#%u) can't be shiny from gifts in Gen 7. Hunt refused.", locked, (unsigned)g_cfg.species);
+        return Utils::Format("%s (#%u) is shiny-locked in Gen 7. Hunt refused.", locked, (unsigned)g_cfg.species);
+    if (g_cfg.battle) return BattleStartChecks();
     if (!g_party)
         return Utils::Format("No party address known for %s. Set party_address (see README).",
                              g_game ? g_game->name : "this game");
@@ -249,7 +321,7 @@ static std::string StartChecks(std::string &note)
         Raw r = ReadRaw(SlotAddr(s), a, ec);
         if (r == Raw::ReadFail) return Utils::Format("Can't read party slot %u.", (unsigned)s);
         occupied[s - 1] = r == Raw::Valid;
-        slotEc[s - 1] = r == Raw::Valid ? ec : 0;
+        slotEc[s - 1] = ec;   // even invalid leftovers: lets the per-frame check skip them cheaply
     }
 
     u32 slot = g_cfg.slot;
@@ -280,7 +352,7 @@ static const u32 kScanRangeCount = sizeof(kScanRanges) / sizeof(kScanRanges[0]);
 static const u32 kScanBytesPerFrame = 0x10000, kScanQueriesPerFrame = 64, kMaxHits = 32;
 static bool g_scanning = false;
 static u32  g_scanRange = 0, g_scanAt = 0, g_scanDone = 0, g_nHits = 0, g_lastPct = 0;
-static u32  g_hit[kMaxHits], g_hitPid[kMaxHits];
+static u32  g_hit[kMaxHits], g_hitPid[kMaxHits], g_hitTsv[kMaxHits];   // TSV from the stored TID/SID
 
 static u32 ScanTotal(void)
 {
@@ -316,13 +388,15 @@ static void FinishScan(void)
                                      kVersion, (unsigned)g_cfg.species, (unsigned)g_nHits,
                                      g_nHits >= kMaxHits ? " (list full, more not shown)" : "");
     for (u32 i = 0; i < g_nHits; i++)
-        text += Utils::Format("%08X  PID %08X%s\n", (unsigned)g_hit[i], (unsigned)g_hitPid[i], HitLabel(g_hit[i]).c_str());
+        text += Utils::Format("%08X  PID %08X  TSV %u%s\n", (unsigned)g_hit[i], (unsigned)g_hitPid[i],
+                              (unsigned)g_hitTsv[i], HitLabel(g_hit[i]).c_str());
     File f;
     if (File::Open(f, g_scanPath, File::RWC | File::TRUNCATE) == 0) { f.Write(text.c_str(), text.size()); f.Close(); }
     if (!g_nHits) { OSD::Notify("Scan done: species not found. Scan while it's on screen or in the party."); return; }
     OSD::Notify(Utils::Format("Scan done: %u hit(s), saved to autoshinyhunter_scan.txt", (unsigned)g_nHits));
     for (u32 i = 0; i < g_nHits && i < 6; i++)
-        OSD::Notify(Utils::Format("%08X  PID %08X%s", (unsigned)g_hit[i], (unsigned)g_hitPid[i], HitLabel(g_hit[i]).c_str()));
+        OSD::Notify(Utils::Format("%08X  PID %08X  TSV %u%s", (unsigned)g_hit[i], (unsigned)g_hitPid[i],
+                                  (unsigned)g_hitTsv[i], HitLabel(g_hit[i]).c_str()));
 }
 
 // Checks every start address in [from, to) whose whole Pokemon fits before blockEnd.
@@ -339,7 +413,11 @@ static void ScanSpan(u32 from, u32 to, u32 blockEnd)
         std::memcpy(raw, p, pk7::kStoredSize);
         pk7::BlockA b;
         if (!pk7::ReadBlockA(raw, b) || b.species != g_cfg.species) continue;
-        if (g_nHits < kMaxHits) { g_hit[g_nHits] = a; g_hitPid[g_nHits] = b.pid; g_nHits++; }
+        if (g_nHits < kMaxHits)
+        {
+            g_hit[g_nHits] = a; g_hitPid[g_nHits] = b.pid; g_hitTsv[g_nHits] = pk7::Tsv(b.tid, b.sid);
+            g_nHits++;
+        }
     }
 }
 
@@ -491,13 +569,45 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
     g_state.timeoutStreak = 0;
     SaveState();
     g_stage = Stage::Run; g_frames = 0;
-    OSD::Notify(Utils::Format("Hunt started: watching party slot %u (resets: %u)",
-                              (unsigned)g_state.watchSlot, (unsigned)g_state.resets));
+    if (g_cfg.battle)
+        OSD::Notify(Utils::Format("Hunt started: battle mode, %u copies watched (resets: %u)",
+                                  (unsigned)g_nBattle, (unsigned)g_state.resets));
+    else
+        OSD::Notify(Utils::Format("Hunt started: watching party slot %u (resets: %u)",
+                                  (unsigned)g_state.watchSlot, (unsigned)g_state.resets));
 }
 
 // Timeout: look everywhere once more before resetting. Returns true if it handled the frame.
+// Battle mode never resets blindly: if no encounter was seen, something is wrong (wrong
+// spot, wrong address), and a reset could throw away a shiny the plugin can't see.
+static bool HandleBattleTimeout(void)
+{
+    pk7::BlockA a;
+    u32 ec = 0;
+    Mon r = ReadBattle(a, ec, true);
+    if (r == Mon::WrongOt) { Stop("Stopped: the encounter's TSV doesn't match tsv in autoshinyhunter.ini."); return true; }
+    if (r == Mon::New)
+    {
+        bool isNew = ec != g_state.lastEc;
+        g_state.lastEc = ec;
+        if (IsShiny(a)) { LockShiny(a, ec); return true; }
+        if (isNew) g_state.resets++;
+        SaveState();
+        OSD::Notify(Utils::Format("Re-check (%s): not shiny (PSV %u). Resetting.", isNew ? "new" : "same", (unsigned)pk7::Psv(a.pid)));
+        BeginReset();
+        return true;
+    }
+    std::string why = g_lastSeen == Mon::Other    ? std::string("a different Pokemon is in battle; check species")
+                    : g_lastSeen == Mon::ReadFail ? std::string("couldn't read battle memory")
+                                                  : std::string("no battle started; face the encounter and save there");
+    g_lastSeen = Mon::Empty;
+    Stop(Utils::Format("Stopped, no reset: %s.", why.c_str()));
+    return true;
+}
+
 static bool HandleTimeout(void)
 {
+    if (g_cfg.battle) return HandleBattleTimeout();
     pk7::BlockA a;
     u32 ec = 0, slot = 0;
     bool prev = false, found = false;
@@ -567,10 +677,10 @@ static void HuntCallback(void)
         pk7::BlockA a;
         u32 ec = 0;
         bool viaPreview = false;
-        Mon r = ReadTarget(a, ec, viaPreview);
+        Mon r = g_cfg.battle ? ReadBattle(a, ec) : ReadTarget(a, ec, viaPreview);
         if (r == Mon::WrongOt)
         {
-            Stop(Utils::Format("Stopped: the gift's TSV is %u, autoshinyhunter.ini says %u.",
+            Stop(Utils::Format("Stopped: the %s's TSV is %u, autoshinyhunter.ini says %u.", g_cfg.battle ? "encounter" : "gift",
                                (unsigned)pk7::Tsv(a.tid, a.sid), (unsigned)g_cfg.tsv));
             return;
         }
@@ -585,7 +695,7 @@ static void HuntCallback(void)
             g_state.timeoutStreak = 0;
             SaveState();
             OSD::Notify(Utils::Format("Reset %u - not shiny (PSV %u, %s)", (unsigned)g_state.resets,
-                                      (unsigned)pk7::Psv(a.pid), viaPreview ? "preview" : "party"));
+                                      (unsigned)pk7::Psv(a.pid), g_cfg.battle ? "battle" : viaPreview ? "preview" : "party"));
             BeginReset();
             return;
         }
@@ -631,9 +741,15 @@ int main(void)
         SaveState();
     }
     if (g_state.found || !g_cfgOk) g_state.active = 0;
+    if (g_state.active && g_cfgOk && (g_cfg.battle != (g_state.watchSlot == kBattleSlot)))
+    {
+        g_state.active = 0;   // mode changed in the ini mid-hunt: start again with L+Down
+        SaveState();
+        warnings.insert(warnings.begin(), "mode changed in autoshinyhunter.ini, so the hunt was stopped.");
+    }
 
     PluginMenu *menu = new PluginMenu("Auto Shiny Hunter", 1, 0, 0,
-        "Soft-reset hunts for gift Pokemon. Settings: autoshinyhunter.ini.\n"
+        "Soft-reset hunts for gifts and static encounters. Settings: autoshinyhunter.ini.\n"
         "L+Down: start/stop. L+Left: scan. L+Up: clear lock. L+Right: hide badge.");
     menu->SynchronizeWithFrame(true);
     menu->Callback(HuntCallback);
@@ -645,10 +761,13 @@ int main(void)
     for (size_t i = 0; i < warnings.size() && i < 2; i++) OSD::Notify(warnings[i]);
     if (g_game && !g_game->verified && !g_cfg.partyAddress && g_party)
         OSD::Notify(Utils::Format("%s party address is unconfirmed; starting the hunt checks it.", g_game->name));
+    if (g_cfgOk && g_cfg.battle && g_game && g_game->battle && !g_game->battleVerified && !g_cfg.battleAddress)
+        OSD::Notify(Utils::Format("%s battle addresses are unconfirmed. Watch the first run.", g_game->name));
 
     OSD::Notify(g_state.found  ? std::string("SHINY LOCK ON - L+Up clears it")
               : g_state.active ? Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets)
-              : g_cfgOk        ? Utils::Format("Target #%u. Ready: L+Down to start", (unsigned)g_cfg.species)
+              : g_cfgOk        ? Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
+                                               g_cfg.battle ? "battle" : "gift")
                                : std::string("Fix autoshinyhunter.ini, then restart the game."));
     menu->Run();
     delete menu;

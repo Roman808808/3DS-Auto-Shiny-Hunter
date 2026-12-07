@@ -57,6 +57,27 @@ static void PutAt(u32 addr, u16 species, u32 ec)
     Encrypt(d);
     std::memcpy(reinterpret_cast<void *>((uintptr_t)addr), d, kStoredSize);
 }
+// An encrypted Pokemon with your TID/SID at any mapped address (battle copies store yours).
+static void MakeAt(u32 addr, u16 species, bool shiny, u32 ec, bool corrupt = false)
+{
+    uint8_t d[kStoredSize];
+    for (auto &b : d) b = (uint8_t)rng();
+    d[0] = (u8)ec; d[1] = (u8)(ec >> 8); d[2] = (u8)(ec >> 16); d[3] = (u8)(ec >> 24);
+    u32 pid;
+    do { pid = rng(); } while (!shiny && Psv(pid) == MYTSV);
+    if (shiny) { u16 hi = (u16)(pid >> 16); pid = ((u32)hi << 16) | (u16)(hi ^ (MYTSV << 4) ^ (pid & 0xF)); }
+    wr16(d + 0x08, species); wr16(d + 0x0C, TID); wr16(d + 0x0E, SID);
+    std::memcpy(d + 0x18, &pid, 4);
+    Encrypt(d);
+    if (corrupt) d[0x80] ^= 0x5A;   // half-written data: checksum fails
+    std::memcpy(reinterpret_cast<void *>((uintptr_t)addr), d, kStoredSize);
+}
+static const u32 kB[5] = { 0x3002F9A0, 0x30030544, 0x3254F4AC, 0x32991CBC, 0x32993404 };
+static void ClearBattle() { for (u32 a : kB) std::memset(reinterpret_cast<void *>((uintptr_t)a), 0, kStoredSize); }
+static void PutBattle(u16 species, bool shiny, u32 ec, int only = -1)
+{
+    for (int i = 0; i < 5; i++) if (only < 0 || only == i) MakeAt(kB[i], species, shiny, ec);
+}
 static void ClearSlot(u32 slot) { std::memset(&sim::mem[0x33F7FA44 + (slot - 1) * 0x1E4 - sim::memBase], 0, 0x1E4); }
 static void FreshParty(int n) { std::memset(sim::mem, 0, sim::memSize); for (int s = 1; s <= n; s++) PutMon(s, 10 + s, false); }
 
@@ -120,8 +141,10 @@ static void TestParser()
     Check(!r.Ok(), "species out of range");
     r = hunt::ParseConfig("species = 77x\n", c);
     Check(!r.Ok(), "junk after number");
-    r = hunt::ParseConfig("species = 772\nmode = battle\n", c);
-    Check(!r.Ok() && r.errors[0].find("battle mode") != std::string::npos, "battle mode refused in v1");
+    r = hunt::ParseConfig("species = 795\nmode = battle\nbattle_address = 0x3002F9A0\n", c);
+    Check(r.Ok() && c.battle && c.battleAddress == 0x3002F9A0, "mode = battle, battle_address");
+    r = hunt::ParseConfig("species = 795\nmode = wild\n", c);
+    Check(!r.Ok(), "unknown mode refused");
     r = hunt::ParseConfig("species = 772\nslot = 7\n", c);
     Check(!r.Ok(), "slot 7 refused");
     r = hunt::ParseConfig("species = 772\nfoo = 1\n", c);
@@ -160,6 +183,9 @@ int main()
     sim::mem = sim::Map(sim::memBase, sim::memSize);
     sim::Map(0x08100000, 0x3000);                 // three mapped heap pages
     sim::Map(0x08200000, 0x1000, 0);              // mapped but not readable: touching it crashes the test
+    sim::Map(0x3002F000, 0x2000);                 // battle memory (Ultra Sun / Ultra Moon copies)
+    sim::Map(0x3254F000, 0x1000);
+    sim::Map(0x32991000, 0x3000);
     TestParser();
     const std::string ini = "species = 772\ntsv = " + std::to_string(MYTSV) + "\n";
 
@@ -171,7 +197,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.1.2 - Ultra Sun") && Saw("Target #772"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.2.0 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -337,6 +363,69 @@ int main()
     ::simTimeMs = 3155673540000ull; Check(NowText() == "1999-12-31 23:59", "date: 1999-12-31");
     ::simTimeMs = 4005588600000ull;
 
+    std::cout << "battle mode\n";
+    const std::string bini = "species = 795\nmode = battle\n";
+    sim::titleId = 0x00040000001B5100ull;                       // Ultra Moon: battle addresses confirmed
+    Wipe(); WriteIni(bini); FreshParty(5); ClearBattle();
+    PutBattle(795, true, 0x01DBA771);                           // an old battle's shiny Pheromosa, still in memory
+    Boot();
+    Check(Saw("Target #795 (battle)") && !Saw("battle addresses are unconfirmed"), "battle launch text, Ultra Moon confirmed");
+    Press(TOGGLE);
+    Check(g_state.active && g_state.watchSlot == 7 && Saw("battle mode, 5 copies watched"), "battle hunt starts");
+    for (int i = 0; i < 200; i++) Frame();
+    Check(!g_state.found, "leftover battle data ignored");
+    bool aAfter = false;
+    reset = RunUntilReset(3000, [&](u32 f) { if (f == 400) PutBattle(795, false, 0xB0000001, 2); if (g_state.resets && (sim::injected & Key::A)) aAfter = true; });
+    Check(reset && g_state.resets == 1 && Saw("Reset 1 - not shiny") && Saw("battle)"), "first copy written is enough");
+    Check(!aAfter, "no A press once the encounter is seen");
+    FreshParty(5); ClearBattle(); Boot();
+    Check(Saw("Resuming hunt (resets: 1)"), "battle hunt resumes after reset");
+    u32 before = g_state.resets;
+    reset = RunUntilReset(3000, [](u32 f) {
+        if (f == 300) MakeAt(kB[0], 795, false, 0xB0000003, true);   // half-written: must wait
+        if (f == 310) MakeAt(kB[0], 795, false, 0xB0000003);        // now complete
+    });
+    Check(reset && g_state.resets == before + 1, "half-written data waited for, then read");
+    FreshParty(5); ClearBattle(); Boot();
+    sim::injectCount = 0;
+    u32 lockFrame = 0, f2 = 0;
+    reset = RunUntilReset(4000, [&](u32 f) { if (f == 300) PutBattle(795, true, 0xB0000004); if (g_state.found && !lockFrame) { lockFrame = f; sim::injectCount = 0; } f2 = f; });
+    for (int i = 0; i < 300; i++) Frame();
+    Check(!reset && g_state.found && sim::injectCount == 0, "shiny in battle: locks, no input at all");
+    Check(ReadFile(kHuntLogPath).find("Ultra Moon   #795") != std::string::npos, "battle shiny logged");
+    Press(UNLOCK);
+
+    std::cout << "battle mode safety\n";
+    Wipe(); WriteIni(bini + "tsv = 1\n"); FreshParty(5); ClearBattle(); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 300) PutBattle(795, true, 0xB0000005); });
+    Check(!reset && !g_state.found && !g_state.active && Saw("encounter's TSV is " + std::to_string(MYTSV)), "wrong tsv stops, never resets");
+    Wipe(); WriteIni(bini + "tsv = " + std::to_string(MYTSV) + "\n"); FreshParty(5); ClearBattle(); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 300) PutBattle(795, false, 0xB0000006); });
+    Check(reset && g_state.resets == 1, "matching tsv works");
+    Wipe(); WriteIni(bini + "timeout_seconds = 10\nmax_timeout_retries = 5\n"); FreshParty(5); ClearBattle(); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000);
+    Check(!reset && !g_state.active && Saw("Stopped, no reset: no battle started"), "timeout in battle: stop, never a blind reset");
+    Wipe(); WriteIni(bini + "timeout_seconds = 10\n"); FreshParty(5); ClearBattle(); Boot(); Press(TOGGLE);
+    reset = RunUntilReset(3000, [](u32 f) { if (f == 100) PutBattle(10, false, 0xB0000007); });
+    Check(!reset && Saw("a different Pokemon is in battle"), "wrong species in battle explained");
+    Wipe(); WriteIni(bini); FreshParty(0); ClearBattle(); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("Load your save first"), "battle mode needs a loaded save");
+    sim::titleId = 0x0004000000164800ull;
+    Wipe(); WriteIni(bini); FreshParty(5); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("Ultra Beasts (#795) can't be shiny") && Saw("in Sun"), "Sun/Moon Ultra Beasts refused");
+    Wipe(); WriteIni("species = 144\nmode = battle\n"); Boot(); Press(TOGGLE);
+    Check(!g_state.active && Saw("doesn't know Sun's battle memory"), "Sun battle needs battle_address");
+    Wipe(); WriteIni("species = 144\nmode = battle\nbattle_address = 0x3002F9A0\nparty_address = 0x33F7FA44\n"); FreshParty(5); ClearBattle(); Boot(); Press(TOGGLE);
+    Check(g_state.active && Saw("1 copies watched"), "battle_address override");
+    sim::titleId = 0x00040000001B5000ull;
+    Wipe(); WriteIni(bini); FreshParty(5); Boot();
+    Check(Saw("Ultra Sun battle addresses are unconfirmed"), "Ultra Sun battle warning");
+    Press(TOGGLE);
+    Check(g_state.active, "Ultra Sun battle hunt running");
+    WriteIni("species = 795\nmode = gift\n"); FreshParty(5); Boot();
+    Check(!g_state.active && Saw("mode changed"), "mode change mid-hunt stops the hunt");
+    ClearBattle();
+
     std::cout << "scanner covers both ranges\n";
     Wipe(); WriteIni("species = 725\ntsv = none\n"); FreshParty(5); PutMon(1, 725, false); Boot();
     PutAt(0x08100040, 725, 0xAAAA0001);            // heap copy
@@ -356,6 +445,7 @@ int main()
     std::cout << "    (" << frames << " frames, " << g_nHits << " hits)\n";
     Check(!g_scanning && g_nHits == 4, "scan finishes with 4 hits");
     Check(live && Saw("33F7FA44  PID") && Saw("(party slot 1)"), "live party hit labelled");
+    Check(Saw("PID 184F7552  TSV " + std::to_string(MYTSV)), "hits show the stored TSV");
     Check(h1 && h2 && h3, "heap hits found, including across a page boundary and at the edge");
     Check(frames < 50, "unmapped memory is skipped quickly");
     Check(Saw("Scan done: 4 hit(s)") && Saw("08102F18  PID"), "result messages");

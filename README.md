@@ -1,6 +1,6 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon in **Pokémon Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny. When it finds one it stops all input and waits for you to save.
+A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny. When it finds one it stops all input and waits for you to save.
 
 You pick the target in a text file on the SD card. Nothing needs compiling.
 
@@ -16,7 +16,8 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
 | Ultra Sun and Ultra Moon | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
-| Static / wild encounters | Not in v1.1.2 (gifts only) |
+| Static encounters (battle mode) | Ultra Moon tested on hardware (Pheromosa). Ultra Sun uses the same addresses but is unconfirmed. Sun/Moon need `battle_address` |
+| Wild encounters (SOS, random) | Not supported |
 
 ## Requirements
 
@@ -33,7 +34,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
 3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below). For Type: Null, Poipole or Partner Cap Pikachu, you can use a ready-made file from the [`examples`](examples) folder instead: rename it to `autoshinyhunter.ini`, and in the Type: Null and Poipole files change `tsv = none` to your own TSV (PKSM shows it). The Partner Cap Pikachu file already has the right TSV (1009), so leave it as is.
-4. Start the game. An "Auto Shiny Hunter 1.1.2" message confirms the plugin loaded.
+4. Start the game. An "Auto Shiny Hunter 1.2.0" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
 
@@ -52,6 +53,20 @@ The plugin then:
 - and records the hunt in `/luma/plugins/completed_hunts_log.txt`: date and time (from the 3DS clock), game, species, number of resets, PID and EC. Every game adds to the same file.
 
 Watch the first few loops to confirm you see `Reset 1 - not shiny`, `Reset 2 ...` and so on.
+
+### Static encounters (battle mode)
+
+For Pokémon you battle once from a save in front of them, such as the Ultra Beasts in Ultra Space Wilds:
+
+1. Set `mode = battle` and the encounter's `species` in `autoshinyhunter.ini`. `tsv` is optional here: the plugin takes your TSV from the encounter itself, so it can't miss a shiny because of a wrong setting.
+2. Save right in front of the encounter, facing it.
+3. Load the save, then press **L + D-Pad Down** to start.
+
+The plugin mashes A to start the battle, reads the opponent as the battle loads, and stops pressing anything the moment it sees it. If it isn't shiny, it resets. If it is, it stops all input so you can catch it.
+
+Battle mode never resets without having seen the encounter. If no battle starts in time, it stops and tells you why, so a shiny it couldn't read is never thrown away.
+
+Ultra Beasts can't be shiny as static encounters in Sun and Moon, so the plugin refuses them there.
 
 ## Recommended hunts
 
@@ -81,8 +96,9 @@ The plugin looks in `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/
 | Key | Default | Meaning |
 |---|---|---|
 | `species` | required | National Dex number of the gift, 1–807 |
-| `tsv` | `none` | The gift's TSV (0–4095). In-game gifts carry yours. Wonder Card gifts with a fixed OT carry that OT's TSV. If set, a gift with a different TSV stops the hunt instead of being trusted. `none` skips the check |
-| `slot` | `auto` | Party slot the gift lands in. `auto` is the first empty slot when you start, which is where the game puts it. Empty slots can still hold leftover data from a Pokémon that left your party, which makes them read as occupied. If the plugin says the party is full but a slot is empty in-game, set `slot` to that slot's number |
+| `mode` | `gift` | `gift` for Pokémon you receive, `battle` for static encounters |
+| `tsv` | `none` | The gift's TSV (0–4095). In-game gifts carry yours. Wonder Card gifts with a fixed OT carry that OT's TSV. If set, a gift with a different TSV stops the hunt instead of being trusted. `none` skips the check. In battle mode it's only a double-check: the encounter's own TSV is always used |
+| `slot` | `auto` | Gift mode only. Party slot the gift lands in. `auto` is the first empty slot when you start, which is where the game puts it. Empty slots can still hold leftover data from a Pokémon that left your party, which makes them read as occupied. If the plugin says the party is full but a slot is empty in-game, set `slot` to that slot's number |
 | `preview_address` | off | Optional earlier copy of the gift (see [Speed-up](#speed-up-preview-address)) |
 | `party_address` | built in | Live party slot 1. Only needed for unsupported versions |
 | `party_stride` | `0x1E4` | Bytes between party slots |
@@ -91,6 +107,7 @@ The plugin looks in `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/
 | `timeout_seconds` | `45` | Longest a run may take before it counts as stuck. The plugin also learns your usual time and shortens this |
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops. `0` stops on the first one |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked. It names the species when it refuses |
+| `battle_address` | built in | Battle mode, unsupported versions only: one memory address of the opponent's battle data, found with the scanner during a battle |
 | `shiny_badge` | `yes` | Shows the small SHINY! badge when a shiny is found. `no` keeps it hidden; L + D-Pad Right still shows it. The text messages appear either way |
 
 Changing `species` starts a fresh reset count. A "shiny found" lock is never cleared automatically.
@@ -137,6 +154,9 @@ Please open an issue with the addresses so the version can be added to the built
 | `Stopped: the gift's TSV is X, autoshinyhunter.ini says Y.` | `tsv` doesn't match the gift. In-game gifts carry your TSV; Partner Cap Pikachu carries 1009. Fix `tsv`, or set it to `none` |
 | `Timed out (1/2): ... Resetting.` | The gift didn't appear in time. Once in a while is normal (slow loads). If it happens every run, check that the gift lands in your party and raise `timeout_seconds` |
 | `Stopped after repeated timeouts: ...` | Several runs in a row went nowhere. The reason at the end says why. Watch one run to see where it gets stuck |
+| `Stopped, no reset: ...` (battle mode) | No encounter was seen in time, so the plugin stopped rather than risk resetting past a shiny. Check that you saved facing the encounter and that `species` is right |
+| `Battle mode doesn't know ...'s battle memory yet` | Battle addresses for that game aren't built in. Find one with the scanner during a battle and set `battle_address` |
+| `Ultra Beasts (#...) can't be shiny as static encounters in Sun/Moon` | They're shiny-locked there. Hunt them in Ultra Sun or Ultra Moon |
 | `Reset didn't take after 30 s - re-checking.` | The soft reset was blocked, often by an animation. It retries by itself |
 | The hunt starts again after a restart | Expected: it resumes after every reset. Press L + D-Pad Down to stop it |
 | `Shiny lock is on. L+Up clears it.` | A shiny was found earlier. Save your game, then press L + D-Pad Up to hunt again |

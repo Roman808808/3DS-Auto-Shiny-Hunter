@@ -1,6 +1,20 @@
 # Changelog
 
-## 1.1.2 (unreleased)
+## 1.2.0 (unreleased)
+
+### Added
+- Battle mode (`mode = battle`) for static encounters such as the Ultra Space Ultra Beasts. The plugin watches the opponent's battle data, stops pressing buttons as soon as it sees it, and resets or stops on a shiny so you can catch it.
+- In battle mode the shiny check uses the TSV stored in the encounter itself, so a wrong `tsv` setting can never cause a missed shiny; if `tsv` is set and disagrees, the hunt stops.
+- Battle mode never resets without having seen the encounter: a timeout stops the hunt instead.
+- `battle_address` option for game versions without built-in battle addresses.
+- Ultra Beasts are refused in battle mode in Sun and Moon, where they're shiny-locked.
+- Scan results show each hit's TSV.
+- Example file `examples/ultra-beast.ini`.
+
+### Changed
+- Lighter per-frame check in both modes: two small memory reads per watched address, with the full Pokémon only read when a new target appears.
+
+## 1.1.2 (2026-12-06)
 
 ### Added
 - Completed hunts log: every shiny found adds a line to `/luma/plugins/completed_hunts_log.txt` with the date and time (from the 3DS clock), game, species, number of resets, PID and EC. All games share the same file, and it's only written when a shiny is found.

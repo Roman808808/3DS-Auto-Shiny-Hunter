@@ -85,17 +85,25 @@ struct JumpTable
 };
 inline const JumpTable &Jump() { static const JumpTable j; return j; }
 
+// Where block A's species word is stored for a given EC (0x08, 0x40, 0x78 or 0xB0;
+// always 4-byte aligned, so it can be fetched with one 32-bit read).
+inline uint32_t SpeciesOffset(uint32_t ec) { return kDataStart + kPosOfA[((ec >> 13) & 31) % 24] * kBlockSize; }
+
+// Decrypts just the species word, given the EC and the encrypted word at SpeciesOffset(ec).
+inline uint16_t PeekSpeciesWord(uint32_t ec, uint16_t enc)
+{
+    uint32_t k = (SpeciesOffset(ec) - kDataStart) / 2 + 1;   // LCG state used for that word
+    const JumpTable &j = Jump();
+    uint32_t x = j.a[k] * ec + j.c[k];
+    return (uint16_t)(enc ^ (uint16_t)(x >> 16));
+}
+
 // Species a block would have IF it were a valid encrypted Pokémon. Cheap filter only:
 // confirm a hit with ReadBlockA, which checks the checksum.
 inline uint16_t PeekSpecies(const uint8_t *data)
 {
     uint32_t ec = rd32(data);
-    uint32_t sv = ((ec >> 13) & 31) % 24;
-    uint32_t off = kPosOfA[sv] * kBlockSize;          // block A's offset within the encrypted area
-    uint32_t k = off / 2 + 1;                         // LCG state used for that word
-    const JumpTable &j = Jump();
-    uint32_t x = j.a[k] * ec + j.c[k];
-    return (uint16_t)(rd16(data + kDataStart + off) ^ (uint16_t)(x >> 16));
+    return PeekSpeciesWord(ec, rd16(data + SpeciesOffset(ec)));
 }
 
 inline uint16_t Tsv(uint16_t tid, uint16_t sid) { return (uint16_t)((tid ^ sid) >> 4); }
