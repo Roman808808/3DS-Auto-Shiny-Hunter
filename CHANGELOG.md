@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (unreleased)
+## 1.2.0 (2026-12-07)
 
 ### Added
 - Battle mode (`mode = battle`) for static encounters in Ultra Sun and Ultra Moon, such as the Ultra Space Ultra Beasts. The plugin watches the opponent's battle data, stops pressing buttons as soon as it sees it, and resets or stops on a shiny so you can catch it.
