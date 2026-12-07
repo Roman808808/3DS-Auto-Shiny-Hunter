@@ -33,8 +33,8 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
    - Moon: `/luma/plugins/0004000000175E00/`
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
-3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below). For Type: Null, Poipole or Partner Cap Pikachu, you can use a ready-made file from the [`examples`](examples) folder instead: rename it to `autoshinyhunter.ini`, and in the Type: Null and Poipole files change `tsv = none` to your own TSV (PKSM shows it). The Partner Cap Pikachu file already has the right TSV (1009), so leave it as is.
-4. Start the game. An "Auto Shiny Hunter 1.2.0" message confirms the plugin loaded.
+3. Copy `autoshinyhunter.ini` to `/luma/plugins/` and edit it (see below). For the hunts listed under [Recommended hunts](#recommended-hunts) and the Ultra Beasts, you can use a ready-made file from the [`examples`](examples) folder instead: rename it to `autoshinyhunter.ini`, and in the gift files change `tsv = none` to your own TSV (PKSM shows it). The Partner Cap Pikachu file already has the right TSV (1009), so leave it as is. The Ultra Beast file doesn't need one.
+4. Start the game. An "Auto Shiny Hunter 1.2.1" message confirms the plugin loaded.
 
 Only one .3gx per game folder: remove any other plugins there.
 
@@ -70,15 +70,18 @@ Ultra Beasts can't be shiny as static encounters in Sun and Moon, so the plugin 
 
 ## Recommended hunts
 
-These gifts land in your party and can be shiny, so they work as-is. Odds are 1/4096 per reset; the Shiny Charm doesn't apply to gifts.
+These gifts land in your party and can be shiny, so they work as-is in gift mode. Odds are 1/4096 per reset; the Shiny Charm doesn't apply to gifts. Ready-made settings for each are in the [`examples`](examples) folder. For static encounters such as the Ultra Beasts, see [battle mode](#static-encounters-battle-mode).
 
-Locations are for Ultra Sun and Ultra Moon. In Sun and Moon, Type: Null comes from Gladion at Aether Paradise after the Elite Four; Poipole and Partner Cap Pikachu aren't in Sun and Moon.
+| Gift | Games | `species` | `tsv` | Where | Notes |
+|---|---|---|---|---|---|
+| Type: Null | USUM | `772` | your TSV | Wicke, Ancient Poni Path, after the Elite Four | If your party and boxes are both full there, Wicke gives it later at Aether Paradise instead. Either way, have a free party slot when you actually receive it |
+| Type: Null | SM | `772` | your TSV | Gladion, Aether Paradise, after the Elite Four | |
+| Poipole | USUM | `803` | your TSV | Ultra Recon Squad, Megalo Tower, after Ultra Necrozma | Save before the Ultra Recon Squad hands it over |
+| Partner Cap Pikachu | USUM | `25` | `1009` | Deliveryman in Pikachu Valley, after scanning its QR Code | Its OT is Ash, so its TSV is 1009, not yours. A bug makes it possible to get shiny, **unless your own TSV is also 1009**, in which case it can never be shiny for you |
+| Porygon | All four | `137` | your TSV | Aether House, Route 15 | Sun/Moon: after the Elite Four. Ultra Sun/Ultra Moon: after Team Rainbow Rocket |
+| Aerodactyl | All four | `142` | your TSV | Ace Trainer on the Huntail boat, Seafolk Village | |
 
-| Gift | `species` | `tsv` | Where | Notes |
-|---|---|---|---|---|
-| Type: Null | `772` | your TSV | Wicke, Ancient Poni Path, after the Elite Four | If your party and boxes are both full there, Wicke gives it later at Aether Paradise instead. Either way, have a free party slot when you actually receive it |
-| Poipole | `803` | your TSV | Ultra Recon Squad, Megalo Tower, after Ultra Necrozma | Save before the Ultra Recon Squad hands it over |
-| Partner Cap Pikachu | `25` | `1009` | Deliveryman in Pikachu Valley, after scanning its QR Code | Its OT is Ash, so its TSV is 1009, not yours. A bug makes it possible to get shiny, **unless your own TSV is also 1009**, in which case it can never be shiny for you |
+USUM = Ultra Sun and Ultra Moon, SM = Sun and Moon.
 
 ## Controls
 
@@ -108,6 +111,8 @@ The plugin looks in `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops. `0` stops on the first one |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked. It names the species when it refuses |
 | `battle_address` | built in | Battle mode, unsupported versions only: one memory address of the opponent's battle data, found with the scanner during a battle |
+| `stop_after` | `0` (off) | Stops the hunt after this many resets, counted from when you last pressed L + D-Pad Down. It stops at the title screen after the last reset, never on a received gift or mid-battle. Press L + D-Pad Down for another session. A shiny stops it sooner as usual |
+| `shiny_reminder` | `yes` | `no` turns off the "save your game" reminder that repeats every 30 seconds after a shiny. The first message still appears |
 | `shiny_badge` | `yes` | Shows the small SHINY! badge when a shiny is found. `no` keeps it hidden; L + D-Pad Right still shows it. The text messages appear either way |
 
 Changing `species` starts a fresh reset count. A "shiny found" lock is never cleared automatically.
@@ -159,6 +164,7 @@ Please open an issue with the addresses so the version can be added to the built
 | `Ultra Beasts (#...) can't be shiny as static encounters in Sun/Moon` | They're shiny-locked there. Hunt them in Ultra Sun or Ultra Moon |
 | `Reset didn't take after 30 s - re-checking.` | The soft reset was blocked, often by an animation. It retries by itself |
 | The hunt starts again after a restart | Expected: it resumes after every reset. Press L + D-Pad Down to stop it |
+| `Stopped after N resets (stop_after)...` | The limit you set in `stop_after` was reached. Press L + D-Pad Down to run another session |
 | `Shiny lock is on. L+Up clears it.` | A shiny was found earlier. Save your game, then press L + D-Pad Up to hunt again |
 | The game crashes during a scan (data abort) | Fixed in v1.1.0. Update the plugin |
 | Windows offers to scan and fix the SD card | The 3DS was switched off without a clean shutdown. Back up the card, let Windows fix it, and turn the 3DS off from the power menu |

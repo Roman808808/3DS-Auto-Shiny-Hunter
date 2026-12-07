@@ -19,7 +19,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.2.0";
+static const char *kVersion = "1.2.1";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -103,6 +103,7 @@ struct HuntState
     u32 watchSlot;      // 1-6, chosen when the hunt starts; 7 = battle mode
     u32 viaPreview;
     u32 startEc[6];     // ECs in the watched memory when the hunt started; those are never "new"
+    u32 sessionStart;   // reset count when the hunt was last started with L+Down (for stop_after)
 };
 static const u32 kMagic = 0x53484E31;   // "SHN1"
 static HuntState g_state;
@@ -117,10 +118,14 @@ static void LoadState(void)
     std::memset(&g_state, 0, sizeof(g_state));
     g_state.magic = kMagic;
     HuntState s;
+    std::memset(&s, 0, sizeof(s));
     File f;
     if (File::Open(f, g_statePath, File::READ) == 0)
     {
-        if (f.Read(&s, sizeof(s)) == 0 && s.magic == kMagic) g_state = s;
+        // Files from older versions are shorter: read what's there, newer fields stay 0.
+        u64 size = f.GetSize();
+        u32 n = size < sizeof(s) ? (u32)size : (u32)sizeof(s);
+        if (n >= 8 && f.Read(&s, n) == 0 && s.magic == kMagic) g_state = s;
         f.Close();
     }
 }
@@ -567,6 +572,7 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
     if (!note.empty()) OSD::Notify(note);
     g_state.active = 1;
     g_state.timeoutStreak = 0;
+    g_state.sessionStart = g_state.resets;
     SaveState();
     g_stage = Stage::Run; g_frames = 0;
     if (g_cfg.battle)
@@ -665,7 +671,8 @@ static void HuntCallback(void)
 
     if (g_state.found)
     {
-        if (++g_nag % kNagFrames == 1) OSD::Notify(Utils::Format("SHINY FOUND (PID %08X) - save your game!", (unsigned)g_state.foundPid));
+        if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
+            OSD::Notify(Utils::Format("SHINY FOUND (PID %08X) - save your game!", (unsigned)g_state.foundPid));
         return;
     }
     if (!g_state.active) return;
@@ -747,6 +754,15 @@ int main(void)
         SaveState();
         warnings.insert(warnings.begin(), "mode changed in autoshinyhunter.ini, so the hunt was stopped.");
     }
+    // stop_after: checked on the fresh boot after the last reset, so the game is left at the
+    // title screen, never sitting on a received gift or in a battle.
+    bool stoppedAfter = false;
+    if (g_state.active && g_cfgOk && g_cfg.stopAfter && g_state.resets - g_state.sessionStart >= g_cfg.stopAfter)
+    {
+        g_state.active = 0;
+        SaveState();
+        stoppedAfter = true;
+    }
 
     PluginMenu *menu = new PluginMenu("Auto Shiny Hunter", 1, 0, 0,
         "Soft-reset hunts for gifts and static encounters. Settings: autoshinyhunter.ini.\n"
@@ -764,11 +780,14 @@ int main(void)
     if (g_cfgOk && g_cfg.battle && g_game && g_game->battle && !g_game->battleVerified && !g_cfg.battleAddress)
         OSD::Notify(Utils::Format("%s battle addresses are unconfirmed. Watch the first run.", g_game->name));
 
-    OSD::Notify(g_state.found  ? std::string("SHINY LOCK ON - L+Up clears it")
-              : g_state.active ? Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets)
-              : g_cfgOk        ? Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
-                                               g_cfg.battle ? "battle" : "gift")
-                               : std::string("Fix autoshinyhunter.ini, then restart the game."));
+    if (stoppedAfter)
+        OSD::Notify(Utils::Format("Stopped after %u resets (stop_after). Total: %u. L+Down starts another session.",
+                                  (unsigned)(g_state.resets - g_state.sessionStart), (unsigned)g_state.resets));
+    else if (g_state.found)  OSD::Notify("SHINY LOCK ON - L+Up clears it");
+    else if (g_state.active) OSD::Notify(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
+    else if (g_cfgOk)        OSD::Notify(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
+                                                       g_cfg.battle ? "battle" : "gift"));
+    else                     OSD::Notify("Fix autoshinyhunter.ini, then restart the game.");
     menu->Run();
     delete menu;
     return 0;

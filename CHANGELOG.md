@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 (2026-12-07)
+
+### Added
+- `stop_after = N`: stops the hunt after N resets in one session, at the title screen after the last reset.
+- `shiny_reminder = yes/no`: turns the 30-second "save your game" reminder off.
+- Porygon and Aerodactyl in Recommended hunts, with example files, plus Sun/Moon locations for Type: Null.
+
+### Changed
+- State files from older versions load correctly after the update, shiny lock included.
+
 ## 1.2.0 (2026-12-07)
 
 ### Added

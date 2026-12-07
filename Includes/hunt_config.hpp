@@ -26,6 +26,8 @@ struct Config
     bool     ignoreShinyLock = false;
     bool     shinyBadge = true;       // show the SHINY! badge when a shiny is found
     bool     battle = false;          // mode = battle: static encounters, read from battle memory
+    uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
+    bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
 };
 
@@ -174,6 +176,15 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         else if (key == "shiny_badge")
         {
             if (!ToBool(lval, cfg.shinyBadge)) bad("yes or no");
+        }
+        else if (key == "shiny_reminder")
+        {
+            if (!ToBool(lval, cfg.shinyReminder)) bad("yes or no");
+        }
+        else if (key == "stop_after")
+        {
+            if (!num || v > 100000) bad("0 (off) or a number of resets up to 100000");
+            else cfg.stopAfter = v;
         }
         else r.warnings.push_back(Line(n) + "unknown key '" + key + "' ignored");
     }

@@ -163,6 +163,10 @@ static void TestParser()
     Check(r.Ok() && c.shinyBadge, "shiny_badge defaults to yes");
     r = hunt::ParseConfig("species = 772\nshiny_badge = maybe\n", c);
     Check(!r.Ok(), "shiny_badge = maybe refused");
+    r = hunt::ParseConfig("species = 772\nstop_after = 500\nshiny_reminder = no\n", c);
+    Check(r.Ok() && c.stopAfter == 500 && !c.shinyReminder, "stop_after, shiny_reminder");
+    r = hunt::ParseConfig("species = 772\nstop_after = -1\n", c);
+    Check(!r.Ok(), "stop_after = -1 refused");
     Check(hunt::ShinyLockedName(785) && !hunt::ShinyLockedName(772) && !hunt::ShinyLockedName(25), "lock list");
 }
 
@@ -197,7 +201,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.2.0 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.2.1 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -330,6 +334,49 @@ int main()
     sim::injectCount = 0;
     for (int i = 0; i < 300; i++) Frame();
     Check(!g_state.active && sim::injectCount == 0 && Saw("Hunt stopped"), "L+Down stops all input");
+
+    std::cout << "stop_after\n";
+    Wipe(); WriteIni(ini + "stop_after = 2\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, false); });
+    FreshParty(5); Boot();
+    Check(g_state.active && Saw("Resuming hunt (resets: 1)"), "keeps going before the limit");
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, false); });
+    FreshParty(5); Boot();
+    Check(!g_state.active && Saw("Stopped after 2 resets (stop_after). Total: 2."), "stops on the boot after the limit");
+    sim::injectCount = 0;
+    for (int i = 0; i < 300; i++) Frame();
+    Check(sim::injectCount == 0, "no input once stopped");
+    Press(TOGGLE);
+    Check(g_state.active && g_state.sessionStart == 2, "L+Down starts a new session");
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, false); });
+    FreshParty(5); Boot();
+    Check(g_state.active, "new session counts from its own start");
+    FreshParty(5); Boot();
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
+    Check(g_state.found, "a shiny still locks normally with stop_after");
+    Press(UNLOCK);
+
+    std::cout << "shiny_reminder = no\n";
+    Wipe(); WriteIni(ini + "shiny_reminder = no\n"); FreshParty(5); Boot(); Press(TOGGLE);
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
+    for (int i = 0; i < 4000; i++) Frame();
+    Check(g_state.found && Saw("SHINY after") && !Saw("SHINY FOUND (PID"), "first message only, no 30 s reminder");
+    Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+    RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
+    for (int i = 0; i < 4000; i++) Frame();
+    Check(Saw("SHINY FOUND (PID"), "reminder still on by default");
+
+    std::cout << "state files from older versions\n";
+    Wipe(); WriteIni(ini); FreshParty(5);
+    {
+        u32 old[16] = {};
+        old[0] = kMagic; old[1] = 772; old[3] = 1; old[4] = 1234; old[6] = 0xABCDEF01;   // found, 1234 resets
+        FILE *f = std::fopen(sim::Path(g_dir.empty() ? "/luma/plugins/00040000001B5000/autoshinyhunter_state.bin" : g_statePath).c_str(), "wb");
+        std::fwrite(old, 4, 16, f); std::fclose(f);
+    }
+    Boot();
+    Check(g_state.found && g_state.resets == 1234 && g_state.sessionStart == 0 && Saw("SHINY LOCK ON"), "64-byte state from 1.2.0 still loads, lock kept");
+    Press(UNLOCK);
 
     std::cout << "completed hunts log\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
