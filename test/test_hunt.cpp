@@ -419,7 +419,7 @@ int main()
     Check(g_state.active && Saw("1 copies watched"), "battle_address override");
     sim::titleId = 0x00040000001B5000ull;
     Wipe(); WriteIni(bini); FreshParty(5); Boot();
-    Check(Saw("Ultra Sun battle addresses are unconfirmed"), "Ultra Sun battle warning");
+    Check(!Saw("unconfirmed"), "Ultra Sun battle addresses confirmed");
     Press(TOGGLE);
     Check(g_state.active, "Ultra Sun battle hunt running");
     WriteIni("species = 795\nmode = gift\n"); FreshParty(5); Boot();

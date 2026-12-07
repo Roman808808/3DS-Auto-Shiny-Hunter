@@ -3,7 +3,7 @@
 ## 1.2.0 (unreleased)
 
 ### Added
-- Battle mode (`mode = battle`) for static encounters such as the Ultra Space Ultra Beasts. The plugin watches the opponent's battle data, stops pressing buttons as soon as it sees it, and resets or stops on a shiny so you can catch it.
+- Battle mode (`mode = battle`) for static encounters in Ultra Sun and Ultra Moon, such as the Ultra Space Ultra Beasts. The plugin watches the opponent's battle data, stops pressing buttons as soon as it sees it, and resets or stops on a shiny so you can catch it.
 - In battle mode the shiny check uses the TSV stored in the encounter itself, so a wrong `tsv` setting can never cause a missed shiny; if `tsv` is set and disagrees, the hunt stops.
 - Battle mode never resets without having seen the encounter: a timeout stops the hunt instead.
 - `battle_address` option for game versions without built-in battle addresses.

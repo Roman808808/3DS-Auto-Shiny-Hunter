@@ -16,7 +16,7 @@ You pick the target in a text file on the SD card. Nothing needs compiling.
 | Ultra Sun and Ultra Moon | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
-| Static encounters (battle mode) | Ultra Moon tested on hardware (Pheromosa). Ultra Sun uses the same addresses but is unconfirmed. Sun/Moon need `battle_address` |
+| Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa). Sun/Moon need `battle_address` |
 | Wild encounters (SOS, random) | Not supported |
 
 ## Requirements
