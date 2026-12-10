@@ -201,7 +201,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.2.1 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 1.2.2 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -285,6 +285,27 @@ int main()
     FreshParty(5); PutMon(6, 772, true, TID, SID, 0x1234567); Boot();
     reset = RunUntilReset(4000);
     Check(!g_state.found && Saw("Timed out (1/2)"), "leftover target ignored on timeout re-check too");
+
+    std::cout << "full-looking party with preview_address\n";
+    {
+        const u32 kPrev = 0x33F7FA44 + 0x1E4 * 8;   // spare memory after the party for the preview copy
+        const std::string pini = ini + "preview_address = 0x" + [&]{ char b[16]; std::snprintf(b, 16, "%08X", kPrev); return std::string(b); }() + "\n";
+        Wipe(); WriteIni(pini); FreshParty(5); PutMon(6, 99, false); Boot(); Press(TOGGLE);
+        Check(g_state.active && g_state.watchSlot == 6 && Saw("relying on preview_address"), "starts despite leftover data");
+        reset = RunUntilReset(3000, [&](u32 f) { if (f == 300) MakeAt(kPrev, 772, false, 0xD0000001); });
+        Check(reset && g_state.resets == 1 && Saw("preview)"), "preview copy detected");
+        FreshParty(5); PutMon(6, 99, false); std::memset(reinterpret_cast<void *>((uintptr_t)kPrev), 0, kStoredSize); Boot();
+        reset = RunUntilReset(3000, [&](u32 f) { if (f == 300) MakeAt(kPrev, 772, true, 0xD0000002); });
+        Check(!reset && g_state.found, "shiny in the preview copy locks");
+        Press(UNLOCK);
+        // preview missed: gift lands in slot 4 (leftover-filled), found by the timeout re-check
+        Wipe(); WriteIni(pini); FreshParty(5); PutMon(6, 99, false); std::memset(reinterpret_cast<void *>((uintptr_t)kPrev), 0, kStoredSize); Boot(); Press(TOGGLE);
+        reset = RunUntilReset(4000, [](u32 f) { if (f == 300) PutMon(4, 772, true); });
+        Check(!reset && g_state.found && Saw("Gift found in party slot 4"), "backup: shiny in another slot still caught");
+        Press(UNLOCK);
+        Wipe(); WriteIni(ini); FreshParty(5); PutMon(6, 99, false); Boot(); Press(TOGGLE);
+        Check(!g_state.active && Saw("Party reads as full"), "without preview_address it still refuses");
+    }
 
     std::cout << "per-game ini beats the global one\n";
     Wipe(); WriteIni("species = 25\n"); WriteIni(ini, "/luma/plugins/00040000001B5000/autoshinyhunter.ini"); FreshParty(5); Boot();

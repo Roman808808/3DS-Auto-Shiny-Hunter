@@ -39,7 +39,9 @@ inline std::string Path(const std::string &p) { std::string s = p; for (char &c 
 }
 
 namespace CTRPluginFramework {
-struct Key { enum : u32 { A=1, B=2, Select=4, Start=8, DPadRight=16, DPadLeft=32, DPadUp=64, DPadDown=128, R=256, L=512 }; };
+// Like the real CTRPF: a plain (signed int) enum, so CPadDown (bit 31) is negative.
+enum Key { A=1, B=2, Select=4, Start=8, DPadRight=16, DPadLeft=32, DPadUp=64, DPadDown=128, R=256, L=512,
+           CPadRight=1<<28, CPadLeft=1<<29, CPadUp=1<<30, CPadDown=(int)0x80000000 };
 struct Controller {
     static bool IsKeysDown(u32 k) { return (sim::keysDown & k) == k; }
     static void InjectKey(u32 k) { sim::injected |= k; sim::injectCount++; if (k == (Key::L | Key::R | Key::Start)) sim::resetPresses++; }

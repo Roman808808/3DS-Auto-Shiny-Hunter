@@ -154,7 +154,7 @@ Please open an issue with the addresses so the version can be added to the built
 | `autoshinyhunter.ini: line N: ...` | That line has a mistake; the message says what's expected. Fix it and restart the game |
 | `... can't be shiny from gifts in Gen 7. Hunt refused.` | That species is shiny-locked, so hunting it can't succeed. Check `species` |
 | `No Pokemon in party slot 1 at ...` | Load your save before starting the hunt. If you did, your game version needs `party_address` (see [Other versions](#other-versions)) |
-| `Party reads as full...` | An empty slot still holds data from a Pokémon that left your party. Set `slot` to the number of the slot that's empty in-game |
+| `Party reads as full...` | An empty slot still holds data from a Pokémon that left your party. Set `slot` to the number of the slot that's empty in-game. With `preview_address` set, the hunt starts anyway and shows `relying on preview_address` |
 | `Slot N holds data... Watching it anyway.` | Normal when `slot` is set and that slot has leftover data. The hunt works as usual |
 | `Stopped: the gift's TSV is X, autoshinyhunter.ini says Y.` | `tsv` doesn't match the gift. In-game gifts carry your TSV; Partner Cap Pikachu carries 1009. Fix `tsv`, or set it to `none` |
 | `Timed out (1/2): ... Resetting.` | The gift didn't appear in time. Once in a while is normal (slow loads). If it happens every run, check that the gift lands in your party and raise `timeout_seconds` |

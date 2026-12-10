@@ -19,7 +19,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.2.1";
+static const char *kVersion = "1.2.2";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -338,6 +338,14 @@ static std::string StartChecks(std::string &note)
     else
     {
         for (u32 s = 2; s <= 6 && !slot; s++) if (!occupied[s - 1]) slot = s;
+        if (!slot && g_cfg.previewAddress)
+        {
+            // Empty slots can hold leftover data, so a party can read as full when it isn't.
+            // The preview copy is checked first; slot 6 and, before any timeout reset, every
+            // slot are the backup (data that was there at the start is ignored).
+            slot = 6;
+            note = "Party reads as full; relying on preview_address, party slots checked as a backup.";
+        }
         if (!slot) return "Party reads as full. If a slot is empty in-game, set slot = that number in autoshinyhunter.ini.";
     }
     g_state.watchSlot = slot;
