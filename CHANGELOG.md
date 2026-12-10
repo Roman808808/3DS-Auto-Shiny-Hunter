@@ -4,6 +4,7 @@
 
 ### Added
 - `examples/poipole.ini` sets `preview_address = 0x32991F5C`, so Poipole is checked while it's on screen and resets are faster. Tested on hardware.
+- `examples/type-null.ini` includes the same address, commented out and untested for Type: Null.
 
 ### Changed
 - With `preview_address` set, a party that reads as full (leftover data in an empty slot) no longer stops the hunt from starting. The preview copy is checked first, and the party slots stay a backup.
