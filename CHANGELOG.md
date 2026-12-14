@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- `examples/type-null.ini` sets `preview_address = 0x329B1164`, found and tested at Aether Paradise in Ultra Moon. It replaces the untested Poipole address the file suggested before.
+
 ## 1.2.2 (2026-12-09)
 
 ### Added

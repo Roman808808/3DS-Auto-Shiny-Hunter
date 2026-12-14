@@ -50,7 +50,7 @@ Gifts that can be shiny, at 1/4096 per reset (the Shiny Charm doesn't apply). Ea
 
 | Gift | Games | `species` | `tsv` | Where | Notes |
 |---|---|---|---|---|---|
-| Type: Null | USUM | `772` | yours | Wicke, Ancient Poni Path, after the Elite Four | With party and boxes full, Wicke gives it at Aether Paradise instead |
+| Type: Null | USUM | `772` | yours | Wicke, Ancient Poni Path, after the Elite Four | With party and boxes full, Wicke gives it at Aether Paradise instead. Example file includes a preview address for faster resets |
 | Type: Null | SM | `772` | yours | Gladion, Aether Paradise, after the Elite Four | |
 | Poipole | USUM | `803` | yours | Ultra Recon Squad, Megalo Tower, after Ultra Necrozma | Example file includes a preview address for faster resets |
 | Partner Cap Pikachu | USUM | `25` | `1009` | Deliveryman in Pikachu Valley, after its QR Code | Its OT is Ash. It can never be shiny for you if your own TSV is also 1009 |
