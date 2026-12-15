@@ -5,6 +5,10 @@
 ### Changed
 - `examples/type-null.ini` sets `preview_address = 0x329B1164`, found and tested at Aether Paradise in Ultra Moon. It replaces the untested Poipole address the file suggested before.
 
+### Added
+- `examples/wormhole-legendary.ini` for Ultra Wormhole legendaries, with every version exclusive's dex number.
+- README: how to hunt wormhole legendaries (Circle Pad held with a rubber band), a Troubleshooting row for it, and how to confirm a preview address.
+
 ## 1.2.2 (2026-12-09)
 
 ### Added

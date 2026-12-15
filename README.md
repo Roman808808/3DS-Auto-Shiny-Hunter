@@ -14,7 +14,7 @@ A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Poké
 | Ultra Sun and Ultra Moon | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
-| Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa). Sun/Moon need `battle_address` |
+| Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
 | Wild encounters (SOS, random) | Not supported |
 
 ## Install
@@ -39,6 +39,8 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
 **Static encounters** (`mode = battle`):
 1. Set `mode = battle` and `species`. `tsv` is optional: the plugin reads your TSV from the encounter itself.
 2. Save facing the encounter, load the save, and press **L + D-Pad Down**.
+
+**Wormhole legendaries** only appear once you step onto a spot, and the plugin can't walk: Gen 7 only moves with the Circle Pad, which a plugin can't press. Save one step before the spot and hold the Circle Pad toward it with a rubber band; the plugin does the rest. Take the band off before catching. See `examples/wormhole-legendary.ini`.
 
 It then resets until a shiny appears, showing `Reset N - not shiny` each time. On a shiny it stops all input, shows a **SHINY!** badge and reminds you to save every 30 seconds. Each shiny is logged in `/luma/plugins/completed_hunts_log.txt`.
 
@@ -100,7 +102,7 @@ Changing `species` starts a new reset count. A shiny lock is never cleared autom
 
 With the hunt stopped, **L + D-Pad Left** scans memory for `species` and lists every copy found, with its PID and TSV. Results are also saved to `autoshinyhunter_scan.txt` in the game's plugin folder. Scans take up to a few minutes; wait for "Scan done".
 
-- **Preview address:** scan while the gift is on screen, before it joins the party. Reset and scan again. An address that appears both times with a different PID, isn't a party slot and shows your TSV goes in `preview_address`.
+- **Preview address:** scan while the gift is on screen, before it joins the party. Reset and scan again. An address that appears both times with a different PID, isn't a party slot and shows your TSV goes in `preview_address`. It differs per gift. To be sure, check its PID matches the party slot's once the gift joins your party.
 - **Party address** (if the start check says "No Pokemon in party slot 1"): set `species` to your lead Pokémon and scan. Move it to slot 2 without saving and scan again. The address that moved is `party_address`, and the distance it moved is `party_stride`.
 
 Please open an issue with any addresses you find, so they can be built in.
@@ -118,6 +120,7 @@ Please open an issue with any addresses you find, so they can be built in.
 | `Stopped: the gift's TSV is X ...` | Fix `tsv`. In-game gifts carry your TSV; Partner Cap Pikachu carries 1009 |
 | `Timed out (1/2) ...` | Occasional timeouts are normal. If every run times out, check the gift lands in your party, or raise `timeout_seconds` |
 | `Stopped after repeated timeouts` / `Stopped, no reset` | Runs went nowhere; the message says why. Check your save spot and `species` |
+| Your character doesn't walk to a wormhole legendary | The plugin only presses A, and Gen 7 ignores the D-Pad for walking. Hold the Circle Pad with a rubber band (see [Setting up a hunt](#setting-up-a-hunt)) |
 | `Battle mode doesn't know ...'s battle memory yet` | Find an address with the scanner during a battle and set `battle_address` |
 | `Shiny lock is on. L+Up clears it.` | Save your game, then press L + D-Pad Up to hunt again |
 
