@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed (plugin)
+- The 30-second "save your game" reminder now includes the reset count: `SHINY FOUND after N resets (PID ...) - save your game!`
+
 ### Changed
 - `examples/type-null.ini` sets `preview_address = 0x329B1164`, found and tested at Aether Paradise in Ultra Moon. It replaces the untested Poipole address the file suggested before.
 

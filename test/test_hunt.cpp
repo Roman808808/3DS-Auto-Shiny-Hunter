@@ -201,7 +201,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 1.2.2 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 2.0.0-dev - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -381,11 +381,11 @@ int main()
     Wipe(); WriteIni(ini + "shiny_reminder = no\n"); FreshParty(5); Boot(); Press(TOGGLE);
     RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
     for (int i = 0; i < 4000; i++) Frame();
-    Check(g_state.found && Saw("SHINY after") && !Saw("SHINY FOUND (PID"), "first message only, no 30 s reminder");
+    Check(g_state.found && Saw("SHINY after") && !Saw("SHINY FOUND after"), "first message only, no 30 s reminder");
     Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
     RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
     for (int i = 0; i < 4000; i++) Frame();
-    Check(Saw("SHINY FOUND (PID"), "reminder still on by default");
+    Check(Saw("SHINY FOUND after 0 resets (PID "), "reminder on by default, with the reset count");
 
     std::cout << "state files from older versions\n";
     Wipe(); WriteIni(ini); FreshParty(5);

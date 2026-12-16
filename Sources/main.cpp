@@ -19,7 +19,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "1.2.2";
+static const char *kVersion = "2.0.0-dev";
 
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
@@ -680,7 +680,8 @@ static void HuntCallback(void)
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
-            OSD::Notify(Utils::Format("SHINY FOUND (PID %08X) - save your game!", (unsigned)g_state.foundPid));
+            OSD::Notify(Utils::Format("SHINY FOUND after %u resets (PID %08X) - save your game!",
+                                      (unsigned)g_state.resets, (unsigned)g_state.foundPid));
         return;
     }
     if (!g_state.active) return;
