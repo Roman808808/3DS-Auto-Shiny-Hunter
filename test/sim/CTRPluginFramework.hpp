@@ -30,7 +30,7 @@ inline u8 *Map(u32 base, u32 size, u32 perm = 3)
     return (u8 *)p;
 }
 inline std::vector<std::string> notes;
-inline u32 keysDown = 0, injected = 0, injectCount = 0, resetPresses = 0;
+inline u32 keysDown = 0, injected = 0, injectCount = 0, resetPresses = 0, writes16 = 0;
 inline std::string root = "/tmp/shsim";
 inline u64 titleId = 0x00040000001B5000ull;
 inline void (*callback)(void) = nullptr;
@@ -40,16 +40,27 @@ inline std::string Path(const std::string &p) { std::string s = p; for (char &c 
 
 namespace CTRPluginFramework {
 // Like the real CTRPF: a plain (signed int) enum, so CPadDown (bit 31) is negative.
-enum Key { A=1, B=2, Select=4, Start=8, DPadRight=16, DPadLeft=32, DPadUp=64, DPadDown=128, R=256, L=512,
+enum Key { A=1, B=2, Select=4, Start=8, DPadRight=16, DPadLeft=32, DPadUp=64, DPadDown=128, R=256, L=512, X=1024, Y=2048,
            CPadRight=1<<28, CPadLeft=1<<29, CPadUp=1<<30, CPadDown=(int)0x80000000 };
 struct Controller {
     static bool IsKeysDown(u32 k) { return (sim::keysDown & k) == k; }
+    static u32 GetKeysDown(bool = true) { return sim::keysDown; }
     static void InjectKey(u32 k) { sim::injected |= k; sim::injectCount++; if (k == (Key::L | Key::R | Key::Start)) sim::resetPresses++; }
 };
 struct Process {
     static bool Read32(u32 a, u32 &v) {
         for (const sim::Region &r : sim::regions)
             if (r.perm && a >= r.base && (u64)a + 4 <= (u64)r.base + r.size) { std::memcpy(&v, r.ptr + (a - r.base), 4); return true; }
+        return false;
+    }
+    static bool Read16(u32 a, u16 &v) {
+        for (const sim::Region &r : sim::regions)
+            if (r.perm && a >= r.base && (u64)a + 2 <= (u64)r.base + r.size) { std::memcpy(&v, r.ptr + (a - r.base), 2); return true; }
+        return false;
+    }
+    static bool Write16(u32 a, u16 v) {
+        for (const sim::Region &r : sim::regions)
+            if ((r.perm & 2) && a >= r.base && (u64)a + 2 <= (u64)r.base + r.size) { std::memcpy(r.ptr + (a - r.base), &v, 2); sim::writes16++; return true; }
         return false;
     }
     static u64 GetTitleID() { return sim::titleId; }

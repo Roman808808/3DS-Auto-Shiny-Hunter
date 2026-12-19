@@ -29,6 +29,8 @@ struct Config
     uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
+    uint32_t inputAddress = 0;        // optional: the game's own held-buttons value (u16), for games that
+                                      // ignore CTRPF's injected presses; found with the input scan
 };
 
 struct ParseResult
@@ -128,6 +130,11 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
             if (!num || (v != 0 && (v < 0x08000000 || (v & 3)))) bad("0 or a 4-byte-aligned hex address");
             else cfg.battleAddress = v;
         }
+        else if (key == "input_address")
+        {
+            if (!num || (v != 0 && (v < 0x00100000 || (v & 1)))) bad("0 or a 2-byte-aligned hex address");
+            else cfg.inputAddress = v;
+        }
         else if (key == "slot")
         {
             if (lval == "auto") cfg.slot = 0;
@@ -204,6 +211,8 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
 // The opponent in a static encounter is copied to several places in battle memory. The
 // plugin watches all of them and reacts to whichever the game writes first.
 static const uint32_t kUsumBattle[] = { 0x3002F9A0, 0x30030544, 0x3254F4AC, 0x32991CBC, 0x32993404 };
+// Omega Ruby / Alpha Sapphire: found by scanning a static battle in Alpha Sapphire, stable across resets.
+static const uint32_t kOrasBattle[] = { 0x081FEEC8, 0x081FFA6C, 0x08803F50, 0x08805698 };
 static const uint32_t kMaxBattleCopies = 5;
 
 struct Game
@@ -217,13 +226,17 @@ struct Game
     uint32_t        nBattle;
     bool            battleVerified;  // battle addresses confirmed on hardware
     bool            ubLocked;        // Ultra Beast static encounters can't be shiny
+    uint8_t         gen;             // picks the shiny-lock list: 6 = ORAS, 7 = Sun/Moon/USUM
 };
 
 static const Game kGames[] = {
-    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false },
-    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false },
-    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true  },
-    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true  },
+    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7 },
+    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7 },
+    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7 },
+    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7 },
+    // Gen 6. Party and battle copies found by scanning in Alpha Sapphire; Omega Ruby shares the layout.
+    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6 },
+    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6 },
 };
 
 inline const Game *FindGame(uint64_t tid)
@@ -233,18 +246,34 @@ inline const Game *FindGame(uint64_t tid)
 }
 
 // ---------------------------------------------------------------- shiny locks
-// Species whose gift or static encounters can never be shiny in Gen 7.
+// Species whose gift or static encounters can never be shiny. The game locks encounters, not
+// species: a species is listed only if every encounter the plugin could hunt is locked.
 struct Locked { uint16_t species; const char *name; };
-static const Locked kShinyLocked[] = {
+
+// Gen 7 (Sun, Moon, Ultra Sun, Ultra Moon).
+static const Locked kShinyLocked7[] = {
     { 718, "Zygarde" },
     { 785, "Tapu Koko" },  { 786, "Tapu Lele" },  { 787, "Tapu Bulu" },  { 788, "Tapu Fini" },
     { 789, "Cosmog" },     { 790, "Cosmoem" },    { 791, "Solgaleo" },   { 792, "Lunala" },
     { 800, "Necrozma" },   { 801, "Magearna" },   { 802, "Marshadow" },  { 807, "Zeraora" },
 };
 
-inline const char *ShinyLockedName(uint16_t species)
+// Omega Ruby / Alpha Sapphire. Sources: Bulbapedia's in-game event list (Hoenn starters),
+// Project Pokemon's Castform entry, and Bulbapedia's unobtainable-Shiny list (Gen VI only via
+// events: Kyogre, Groudon, Rayquaza, Deoxys).
+// Left off on purpose: Latios/Latias (the gift is locked, but the Eon Ticket one can be shiny).
+// Left off until verified: Pikachu (cosplay gift), Wynaut and Togepi eggs, the other regions'
+// starters from Birch, Beldum, the fossils.
+static const Locked kShinyLocked6[] = {
+    { 252, "Treecko" },  { 255, "Torchic" },  { 258, "Mudkip" },
+    { 351, "Castform" },
+    { 382, "Kyogre" },   { 383, "Groudon" },  { 384, "Rayquaza" }, { 386, "Deoxys" },
+};
+
+inline const char *ShinyLockedName(uint16_t species, uint8_t gen = 7)
 {
-    for (const Locked &l : kShinyLocked) if (l.species == species) return l.name;
+    if (gen == 6) { for (const Locked &l : kShinyLocked6) if (l.species == species) return l.name; return nullptr; }
+    for (const Locked &l : kShinyLocked7) if (l.species == species) return l.name;
     return nullptr;
 }
 

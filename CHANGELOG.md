@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+### Added (plugin)
+- Omega Ruby and Alpha Sapphire: built-in party address (0x08CFB26C, slots 0x1E4 apart) and four battle copies (0x081FEEC8, 0x081FFA6C, 0x08803F50, 0x08805698), found by scanning in Alpha Sapphire. ORAS gifts appear to be shiny-locked, so battle mode is the one to use there.
+- Shiny-lock list for Omega Ruby and Alpha Sapphire: the Hoenn starters, Castform, Kyogre, Groudon, Rayquaza and Deoxys. The refusal names the game ("... is shiny-locked in Alpha Sapphire").
+- Input scan, for games that ignore the plugin's button presses (Omega Ruby and Alpha Sapphire do): hold L+R+Y until it says done, then press L+R+X. Addresses that followed both combos are saved to `autoshinyhunter_input_scan.txt`.
+- `input_address` setting: every press the plugin makes is also written to that address (the game's own held-buttons value).
+
 ### Changed (plugin)
-- The 30-second "save your game" reminder now includes the reset count: `SHINY FOUND after N resets (PID ...) - save your game!`
+- The 30-second "save your game" reminder now includes the reset count: `SHINY FOUND after N resets - save your game!` (the PID is no longer shown)
+- On-screen messages longer than 50 characters are split at a space into two stacked lines so they fit the 3DS screen. The first line ends with ` -` and the second starts with `- `.
 
 ### Changed
 - `examples/type-null.ini` sets `preview_address = 0x329B1164`, found and tested at Aether Paradise in Ultra Moon. It replaces the untested Poipole address the file suggested before.

@@ -21,6 +21,21 @@ namespace CTRPluginFramework
 
 static const char *kVersion = "2.0.0-dev";
 
+// On-screen message. Anything longer than kLineMax is split at the space nearest its middle
+// and sent as two notifications ("... -" / "- ..."), so it stacks as two lines on the 3DS screen.
+static const size_t kLineMax = 50;
+static void Say(const std::string &msg)
+{
+    size_t best = std::string::npos, mid = msg.size() / 2;
+    if (msg.size() > kLineMax)
+        for (size_t i = 1; i + 1 < msg.size(); i++)
+            if (msg[i] == ' ' && (best == std::string::npos || (i > mid ? i - mid : mid - i) < (best > mid ? best - mid : mid - best)))
+                best = i;
+    if (best == std::string::npos) { OSD::Notify(msg); return; }
+    OSD::Notify(msg.substr(0, best) + " -");
+    OSD::Notify("- " + msg.substr(best + 1));
+}
+
 // ---------------------------------------------------------------- fixed settings
 static const u32 kToggleCombo = Key::L | Key::DPadDown;
 static const u32 kUnlockCombo = Key::L | Key::DPadUp;
@@ -48,7 +63,7 @@ static const hunt::Game *g_game = nullptr;
 static u64               g_titleId = 0;
 static u32               g_party = 0, g_stride = 0;
 static u32               g_battle[hunt::kMaxBattleCopies], g_nBattle = 0;   // battle copies to watch
-static std::string       g_dir, g_statePath, g_timingPath, g_scanPath;
+static std::string       g_dir, g_statePath, g_timingPath, g_scanPath, g_inputPath;
 
 static std::string Hex64(u64 v) { return Utils::Format("%08X%08X", (unsigned)(v >> 32), (unsigned)(v & 0xFFFFFFFF)); }
 
@@ -304,9 +319,11 @@ static std::string BattleStartChecks(void)
 static std::string StartChecks(std::string &note)
 {
     if (!g_cfgOk) return g_cfgError;
-    const char *locked = hunt::ShinyLockedName(g_cfg.species);
+    // Unknown titles keep the Gen 7 list, as before.
+    const char *locked = hunt::ShinyLockedName(g_cfg.species, g_game ? g_game->gen : 7);
     if (locked && !g_cfg.ignoreShinyLock)
-        return Utils::Format("%s (#%u) is shiny-locked in Gen 7. Hunt refused.", locked, (unsigned)g_cfg.species);
+        return Utils::Format("%s (#%u) is shiny-locked in %s. Hunt refused.", locked, (unsigned)g_cfg.species,
+                             g_game ? g_game->name : "Gen 7");
     if (g_cfg.battle) return BattleStartChecks();
     if (!g_party)
         return Utils::Format("No party address known for %s. Set party_address (see README).",
@@ -405,10 +422,10 @@ static void FinishScan(void)
                               (unsigned)g_hitTsv[i], HitLabel(g_hit[i]).c_str());
     File f;
     if (File::Open(f, g_scanPath, File::RWC | File::TRUNCATE) == 0) { f.Write(text.c_str(), text.size()); f.Close(); }
-    if (!g_nHits) { OSD::Notify("Scan done: species not found. Scan while it's on screen or in the party."); return; }
-    OSD::Notify(Utils::Format("Scan done: %u hit(s), saved to autoshinyhunter_scan.txt", (unsigned)g_nHits));
+    if (!g_nHits) { Say("Scan done: species not found. Scan while it's on screen or in the party."); return; }
+    Say(Utils::Format("Scan done: %u hit(s), saved to autoshinyhunter_scan.txt", (unsigned)g_nHits));
     for (u32 i = 0; i < g_nHits && i < 6; i++)
-        OSD::Notify(Utils::Format("%08X  PID %08X  TSV %u%s", (unsigned)g_hit[i], (unsigned)g_hitPid[i],
+        Say(Utils::Format("%08X  PID %08X  TSV %u%s", (unsigned)g_hit[i], (unsigned)g_hitPid[i],
                                   (unsigned)g_hitTsv[i], HitLabel(g_hit[i]).c_str()));
 }
 
@@ -468,9 +485,134 @@ static void ScanStep(void)
             g_scanAt = kScanRanges[g_scanRange].start;
     }
     u32 pct = (u32)((u64)g_scanDone * 100 / ScanTotal());
-    if (pct / 25 != g_lastPct / 25 && pct < 100) OSD::Notify(Utils::Format("Scanning... %u%%", (unsigned)pct));
+    if (pct / 25 != g_lastPct / 25 && pct < 100) Say(Utils::Format("Scanning... %u%%", (unsigned)pct));
     g_lastPct = pct;
     if (g_scanRange >= kScanRangeCount) FinishScan();
+}
+
+// ---------------------------------------------------------------- input scan
+// For games that ignore CTRPF's injected presses (Omega Ruby / Alpha Sapphire): find the game's
+// own held-buttons value so the plugin can write presses there (input_address).
+// Pass 1: hold L+R+Y until it says done. Every 2-byte value equal to L+R+Y becomes a candidate.
+// Pass 2: press L+R+X. Candidates that now read L+R+X are kept and saved with the memory around them.
+static const ScanRange kInputRanges[] = { { 0x00100000, 0x08000000 }, { 0x08000000, 0x10000000 }, { 0x30000000, 0x40000000 } };
+static const u32 kInputRangeCount = sizeof(kInputRanges) / sizeof(kInputRanges[0]);
+static const u32 kInputBytesPerFrame = 0x80000, kMaxInputHits = 4096, kButtonBits = 0x0FFF;
+static const u32 kInputMask1 = Key::L | Key::R | Key::Y, kInputMask2 = Key::L | Key::R | Key::X;
+static bool g_inScanning = false, g_inComboHeld = false, g_inFull = false;
+static u32  g_inRange = 0, g_inAt = 0, g_nIn = 0;
+static u32  g_inHit[kMaxInputHits];
+
+static bool HeldMatches(u16 v, u32 mask) { return (v & 0xF000) == 0 && (v & kButtonBits) == mask; }
+
+static void InputScanSpan(u32 from, u32 to)
+{
+    for (u32 a = from; a + 2 <= to; a += 2)
+    {
+        if (!HeldMatches(*reinterpret_cast<const u16 *>(a), kInputMask1)) continue;
+        if (g_nIn < kMaxInputHits) g_inHit[g_nIn++] = a;
+        else g_inFull = true;
+    }
+}
+
+static void InputScanStep(u32 held)
+{
+    if (held != kInputMask1)
+    {
+        g_inScanning = false; g_nIn = 0; g_inComboHeld = false;
+        Say("Input scan cancelled: keep holding L+R+Y until it says done.");
+        return;
+    }
+    u32 bytes = 0, queries = 0;
+    while (g_inRange < kInputRangeCount && bytes < kInputBytesPerFrame && queries < kScanQueriesPerFrame)
+    {
+        u32 rangeEnd = kInputRanges[g_inRange].end, next;
+        MemInfo mi;
+        PageInfo pi;
+        queries++;
+        if (R_FAILED(svcQueryMemory(&mi, &pi, g_inAt))) next = g_inAt + 0x1000;
+        else
+        {
+            u64 blockEnd64 = (u64)mi.base_addr + mi.size;
+            u32 blockEnd = blockEnd64 > rangeEnd ? rangeEnd : (u32)blockEnd64;
+            if (blockEnd <= g_inAt) blockEnd = g_inAt + 0x1000;
+            if (!Readable(mi)) next = blockEnd;
+            else
+            {
+                u32 room = kInputBytesPerFrame - bytes;
+                next = (blockEnd - g_inAt > room) ? g_inAt + room : blockEnd;
+                InputScanSpan(g_inAt, next);
+                bytes += next - g_inAt;
+            }
+        }
+        if (next > rangeEnd) next = rangeEnd;
+        g_inAt = next;
+        if (g_inAt >= rangeEnd && ++g_inRange < kInputRangeCount) g_inAt = kInputRanges[g_inRange].start;
+    }
+    if (g_inRange < kInputRangeCount) return;
+    g_inScanning = false;
+    if (!g_nIn) { Say("Input scan: no value matched L+R+Y. The game may store buttons differently."); return; }
+    Say(Utils::Format("Input scan 1 done: %u candidate(s)%s. Now press L+R+X.", (unsigned)g_nIn, g_inFull ? " (list full)" : ""));
+}
+
+// Pass 2 (and any later press of L+R+X): keep only candidates that now read L+R+X.
+static void InputFilter(void)
+{
+    u32 kept = 0;
+    for (u32 i = 0; i < g_nIn; i++)
+    {
+        u16 v = 0;
+        if (Process::Read16(g_inHit[i], v) && HeldMatches(v, kInputMask2)) g_inHit[kept++] = g_inHit[i];
+    }
+    g_nIn = kept;
+    std::string text = Utils::Format("Auto Shiny Hunter %s input scan: %u address(es) followed L+R+Y then L+R+X.\n"
+                                     "Try one as input_address in autoshinyhunter.ini. Memory around each (32-bit words):\n",
+                                     kVersion, (unsigned)kept);
+    for (u32 i = 0; i < kept && i < 64; i++)
+    {
+        u32 a = g_inHit[i], base = (a & ~3u) - 0x10;
+        text += Utils::Format("%08X:", (unsigned)a);
+        for (u32 w = 0; w < 12; w++)
+        {
+            u32 v = 0;
+            text += Process::Read32(base + w * 4, v) ? Utils::Format(" %08X", (unsigned)v) : std::string(" --------");
+        }
+        text += Utils::Format("   (from %08X)\n", (unsigned)base);
+    }
+    File f;
+    if (File::Open(f, g_inputPath, File::RWC | File::TRUNCATE) == 0) { f.Write(text.c_str(), text.size()); f.Close(); }
+    if (!kept) { Say("Input scan: no candidate followed L+R+X. Run pass 1 (hold L+R+Y) again."); return; }
+    Say(Utils::Format("Input scan: %u address(es), saved to autoshinyhunter_input_scan.txt", (unsigned)kept));
+    for (u32 i = 0; i < kept && i < 4; i++) Say(Utils::Format("input %08X", (unsigned)g_inHit[i]));
+}
+
+// Returns true if it used this frame.
+static bool InputScanCallback(void)
+{
+    u32 held = Controller::GetKeysDown() & kButtonBits;
+    if (g_inScanning) { InputScanStep(held); return true; }
+    bool combo = held == kInputMask1 || held == kInputMask2;
+    if (!combo) { g_inComboHeld = false; return false; }
+    if (g_inComboHeld) return false;
+    g_inComboHeld = true;
+    if (g_state.active || g_scanning) { Say("Stop the hunt or scan before the input scan."); return true; }
+    if (held == kInputMask1)
+    {
+        g_inScanning = true; g_inRange = 0; g_inAt = kInputRanges[0].start; g_nIn = 0; g_inFull = false;
+        Say("Input scan: keep holding L+R+Y...");
+        return true;
+    }
+    if (!g_nIn) { Say("Input scan: hold L+R+Y first (pass 1)."); return true; }
+    InputFilter();
+    return true;
+}
+
+// Every press the plugin makes. With input_address set, the press is also written straight into
+// the game's own held-buttons value, for games that ignore CTRPF's injection.
+static void PressKeys(u32 keys)
+{
+    Controller::InjectKey(keys);
+    if (g_cfg.inputAddress) Process::Write16(g_cfg.inputAddress, (u16)(keys & kButtonBits));
 }
 
 // ---------------------------------------------------------------- shiny badge
@@ -502,7 +644,7 @@ static void Stop(const std::string &why)
     SaveState();
     g_stage = Stage::Run;
     g_frames = 0;
-    OSD::Notify(why);
+    Say(why);
 }
 // ---------------------------------------------------------------- completed hunts log
 // One line per shiny found, appended to a single file shared by all games. Written once,
@@ -552,42 +694,42 @@ static void LockShiny(const pk7::BlockA &a, u32 ec)
     SaveState();
     LogCompletedHunt(a, ec);
     g_badgeHidden = !g_cfg.shinyBadge; g_nag = 0;
-    OSD::Notify(Utils::Format("SHINY after %u resets! Save your game.", (unsigned)g_state.resets));
+    Say(Utils::Format("SHINY after %u resets! Save your game.", (unsigned)g_state.resets));
 }
 static void BeginReset(void) { g_stage = Stage::Reset; g_frames = 0; }
 
 static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
 {
     if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
-    if (unlock && g_state.found) { g_state.found = 0; SaveState(); OSD::Notify("Shiny lock cleared."); return; }
+    if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
     if (scan)
     {
-        if (g_state.active) { OSD::Notify("Stop the hunt (L+Down) before scanning."); return; }
-        if (g_scanning) { g_scanning = false; OSD::Notify("Scan cancelled."); return; }
-        if (!g_cfg.hasSpecies) { OSD::Notify(g_cfgError); return; }
+        if (g_state.active) { Say("Stop the hunt (L+Down) before scanning."); return; }
+        if (g_scanning) { g_scanning = false; Say("Scan cancelled."); return; }
+        if (!g_cfg.hasSpecies) { Say(g_cfgError); return; }
         BeginScan();
-        OSD::Notify(Utils::Format("Scanning for species #%u... (L+Left cancels)", (unsigned)g_cfg.species));
+        Say(Utils::Format("Scanning for species #%u... (L+Left cancels)", (unsigned)g_cfg.species));
         return;
     }
     if (!toggle) return;
-    if (g_state.found) { OSD::Notify("Shiny lock is on. L+Up clears it."); return; }
-    if (g_scanning) { OSD::Notify("Finish or cancel the scan first."); return; }
+    if (g_state.found) { Say("Shiny lock is on. L+Up clears it."); return; }
+    if (g_scanning) { Say("Finish or cancel the scan first."); return; }
     if (g_state.active) { Stop("Hunt stopped."); return; }
 
     std::string note;
     std::string err = StartChecks(note);
-    if (!err.empty()) { OSD::Notify(err); return; }
-    if (!note.empty()) OSD::Notify(note);
+    if (!err.empty()) { Say(err); return; }
+    if (!note.empty()) Say(note);
     g_state.active = 1;
     g_state.timeoutStreak = 0;
     g_state.sessionStart = g_state.resets;
     SaveState();
     g_stage = Stage::Run; g_frames = 0;
     if (g_cfg.battle)
-        OSD::Notify(Utils::Format("Hunt started: battle mode, %u copies watched (resets: %u)",
+        Say(Utils::Format("Hunt started: battle mode, %u copies watched (resets: %u)",
                                   (unsigned)g_nBattle, (unsigned)g_state.resets));
     else
-        OSD::Notify(Utils::Format("Hunt started: watching party slot %u (resets: %u)",
+        Say(Utils::Format("Hunt started: watching party slot %u (resets: %u)",
                                   (unsigned)g_state.watchSlot, (unsigned)g_state.resets));
 }
 
@@ -607,7 +749,7 @@ static bool HandleBattleTimeout(void)
         if (IsShiny(a)) { LockShiny(a, ec); return true; }
         if (isNew) g_state.resets++;
         SaveState();
-        OSD::Notify(Utils::Format("Re-check (%s): not shiny (PSV %u). Resetting.", isNew ? "new" : "same", (unsigned)pk7::Psv(a.pid)));
+        Say(Utils::Format("Re-check (%s): not shiny (PSV %u). Resetting.", isNew ? "new" : "same", (unsigned)pk7::Psv(a.pid)));
         BeginReset();
         return true;
     }
@@ -632,7 +774,7 @@ static bool HandleTimeout(void)
     {
         found = true;
         g_state.watchSlot = slot;   // it landed elsewhere: watch that slot from now on
-        OSD::Notify(Utils::Format("Gift found in party slot %u; watching that slot now.", (unsigned)slot));
+        Say(Utils::Format("Gift found in party slot %u; watching that slot now.", (unsigned)slot));
     }
     if (found)
     {
@@ -642,7 +784,7 @@ static bool HandleTimeout(void)
         if (isNew) g_state.resets++;
         g_state.timeoutStreak = 0;
         SaveState();
-        OSD::Notify(Utils::Format("Re-check (%s): not shiny (PSV %u). Resetting.", isNew ? "new" : "same", (unsigned)pk7::Psv(a.pid)));
+        Say(Utils::Format("Re-check (%s): not shiny (PSV %u). Resetting.", isNew ? "new" : "same", (unsigned)pk7::Psv(a.pid)));
         BeginReset();
         return true;
     }
@@ -655,7 +797,7 @@ static bool HandleTimeout(void)
     {
         g_state.timeoutStreak++;
         SaveState();
-        OSD::Notify(Utils::Format("Timed out (%u/%u): %s. Resetting.", (unsigned)g_state.timeoutStreak,
+        Say(Utils::Format("Timed out (%u/%u): %s. Resetting.", (unsigned)g_state.timeoutStreak,
                                   (unsigned)g_cfg.maxTimeoutRetries, why.c_str()));
         BeginReset();
         return true;
@@ -676,12 +818,13 @@ static void HuntCallback(void)
     else g_comboHeld = false;
 
     if (g_scanning) { ScanStep(); return; }
+    if (InputScanCallback()) return;
 
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
-            OSD::Notify(Utils::Format("SHINY FOUND after %u resets (PID %08X) - save your game!",
-                                      (unsigned)g_state.resets, (unsigned)g_state.foundPid));
+            Say(Utils::Format("SHINY FOUND after %u resets - save your game!",
+                                      (unsigned)g_state.resets));
         return;
     }
     if (!g_state.active) return;
@@ -710,21 +853,21 @@ static void HuntCallback(void)
             g_state.resets++;
             g_state.timeoutStreak = 0;
             SaveState();
-            OSD::Notify(Utils::Format("Reset %u - not shiny (PSV %u, %s)", (unsigned)g_state.resets,
+            Say(Utils::Format("Reset %u - not shiny (PSV %u, %s)", (unsigned)g_state.resets,
                                       (unsigned)pk7::Psv(a.pid), g_cfg.battle ? "battle" : viaPreview ? "preview" : "party"));
             BeginReset();
             return;
         }
         if (g_frames >= RunTimeout()) { HandleTimeout(); return; }
-        if (g_frames % g_cfg.mashInterval < g_cfg.pressFrames) Controller::InjectKey(Key::A);
+        if (g_frames % g_cfg.mashInterval < g_cfg.pressFrames) PressKeys(Key::A);
         return;
     }
 
     // Stage::Reset — keep trying until the game resets (the plugin reloads) or give up.
     if (g_frames <= kPreResetDelay) return;
     u32 t = g_frames - kPreResetDelay - 1;
-    if (t >= kResetGiveUpFrames) { OSD::Notify("Reset didn't take after 30 s - re-checking."); g_stage = Stage::Run; g_frames = 0; return; }
-    if (t % (kResetHoldFrames + kResetReleaseFrames) < kResetHoldFrames) Controller::InjectKey(kResetCombo);
+    if (t >= kResetGiveUpFrames) { Say("Reset didn't take after 30 s - re-checking."); g_stage = Stage::Run; g_frames = 0; return; }
+    if (t % (kResetHoldFrames + kResetReleaseFrames) < kResetHoldFrames) PressKeys(kResetCombo);
 }
 
 // ---------------------------------------------------------------- framework entry points
@@ -739,6 +882,7 @@ int main(void)
     g_statePath  = g_dir + "/autoshinyhunter_state.bin";
     g_timingPath = g_dir + "/autoshinyhunter_timing.bin";
     g_scanPath   = g_dir + "/autoshinyhunter_scan.txt";
+    g_inputPath  = g_dir + "/autoshinyhunter_input_scan.txt";
 
     std::vector<std::string> warnings;
     LoadConfig(warnings);
@@ -781,22 +925,22 @@ int main(void)
     OSD::Run(ShinyBadge);
 
     std::string game = g_game ? g_game->name : ("unknown title " + Hex64(g_titleId));
-    OSD::Notify(Utils::Format("Auto Shiny Hunter %s - %s", kVersion, game.c_str()));
-    if (!g_cfgOk) OSD::Notify(g_cfgError);
-    for (size_t i = 0; i < warnings.size() && i < 2; i++) OSD::Notify(warnings[i]);
+    Say(Utils::Format("Auto Shiny Hunter %s - %s", kVersion, game.c_str()));
+    if (!g_cfgOk) Say(g_cfgError);
+    for (size_t i = 0; i < warnings.size() && i < 2; i++) Say(warnings[i]);
     if (g_game && !g_game->verified && !g_cfg.partyAddress && g_party)
-        OSD::Notify(Utils::Format("%s party address is unconfirmed; starting the hunt checks it.", g_game->name));
+        Say(Utils::Format("%s party address is unconfirmed; starting the hunt checks it.", g_game->name));
     if (g_cfgOk && g_cfg.battle && g_game && g_game->battle && !g_game->battleVerified && !g_cfg.battleAddress)
-        OSD::Notify(Utils::Format("%s battle addresses are unconfirmed. Watch the first run.", g_game->name));
+        Say(Utils::Format("%s battle addresses are unconfirmed. Watch the first run.", g_game->name));
 
     if (stoppedAfter)
-        OSD::Notify(Utils::Format("Stopped after %u resets (stop_after). Total: %u. L+Down starts another session.",
+        Say(Utils::Format("Stopped after %u resets (stop_after). Total: %u. L+Down starts another session.",
                                   (unsigned)(g_state.resets - g_state.sessionStart), (unsigned)g_state.resets));
-    else if (g_state.found)  OSD::Notify("SHINY LOCK ON - L+Up clears it");
-    else if (g_state.active) OSD::Notify(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
-    else if (g_cfgOk)        OSD::Notify(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
+    else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
+    else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
+    else if (g_cfgOk)        Say(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
                                                        g_cfg.battle ? "battle" : "gift"));
-    else                     OSD::Notify("Fix autoshinyhunter.ini, then restart the game.");
+    else                     Say("Fix autoshinyhunter.ini, then restart the game.");
     menu->Run();
     delete menu;
     return 0;
