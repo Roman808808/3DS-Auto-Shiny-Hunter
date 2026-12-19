@@ -29,6 +29,7 @@ struct Config
     uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
+    uint32_t shinyOdds = 0;           // 1 in N, for the status combo only; 0 = default for the mode
     uint32_t inputAddress = 0;        // optional: the game's own held-buttons value (u16), for games that
                                       // ignore CTRPF's injected presses; found with the input scan
 };
@@ -188,6 +189,14 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         {
             if (!ToBool(lval, cfg.shinyReminder)) bad("yes or no");
         }
+        else if (key == "shiny_odds")
+        {
+            std::string n = lval.compare(0, 2, "1/") == 0 ? Trim(lval.substr(2)) : lval;
+            uint32_t o = 0;
+            if (val.empty() || lval == "none" || lval == "auto") cfg.shinyOdds = 0;
+            else if (!ToU32(n, o) || o < 1 || o > 65535) bad("blank, or the shiny odds as 4096 or 1/4096 (1 to 65535)");
+            else cfg.shinyOdds = o;
+        }
         else if (key == "stop_after")
         {
             if (!num || v > 100000) bad("0 (off) or a number of resets up to 100000");
@@ -269,6 +278,11 @@ static const Locked kShinyLocked6[] = {
     { 351, "Castform" },
     { 382, "Kyogre" },   { 383, "Groudon" },  { 384, "Rayquaza" }, { 386, "Deoxys" },
 };
+
+// Shiny odds (1 in N) the status combo assumes when shiny_odds is blank. Gifts never get the
+// Shiny Charm; for static battles the plugin can't tell if the player has it, so both are the
+// base odds of the supported games (Gen 6 and 7).
+inline uint32_t DefaultShinyOdds(bool battle, uint8_t gen = 7) { (void)battle; (void)gen; return 4096; }
 
 inline const char *ShinyLockedName(uint16_t species, uint8_t gen = 7)
 {

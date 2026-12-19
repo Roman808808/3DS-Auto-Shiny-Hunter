@@ -95,6 +95,7 @@ static void Boot()
     g_timing = { kTimingMagic, 0, 0, 0 };
     g_scanning = false; g_badgeHidden = false;
     g_inScanning = false; g_inComboHeld = false; g_nIn = 0; g_inFull = false;
+    g_ptmTried = false; g_ptmOk = false; g_batteryLow = false; g_lastBatteryMs = 0;
     g_stage = Stage::Run; g_frames = 0; g_nag = 0; g_comboHeld = false; g_lastSeen = Mon::Empty;
     sim::notes.clear(); sim::resetPresses = 0;
     CTRPluginFramework::main();
@@ -464,6 +465,72 @@ int main()
     ::simTimeMs = 3918240000000ull; Check(NowText() == "2024-03-01 00:00", "date: 2024-03-01");
     ::simTimeMs = 3155673540000ull; Check(NowText() == "1999-12-31 23:59", "date: 1999-12-31");
     ::simTimeMs = 4005588600000ull;
+
+    std::cout << "hunt time, status, session summary\n";
+    {
+        const u32 STATUS = Key::L | Key::Select;
+        auto run = [](bool shiny) { RunUntilReset(3000, [shiny](u32 f) { if (f == 300) PutMon(6, 772, shiny); }); };
+        Wipe(); WriteIni(ini); FreshParty(5); Boot();
+        Press(STATUS);
+        Check(Saw("No resets yet for #772"), "status before any reset");
+        Press(TOGGLE);
+        ::simTimeMs += 30000; run(false); FreshParty(5); Boot();
+        ::simTimeMs += 28000; run(false); FreshParty(5); Boot();
+        ::simTimeMs += 20 * 60 * 1000; run(false); FreshParty(5); Boot();   // a 20-minute gap is a pause
+        Check(g_state.resets == 3 && g_state.huntSecs == 58 && g_state.timedResets == 2, "reset time from the clock, long gaps skipped");
+        Press(STATUS);
+        Check(Saw("Resets 3 (this session 3)") && Saw("29.0 s/reset, 0h 00m hunting"), "status: resets, rate, time");
+        Check(Saw("0% by now, 50% by 2,842 (1/4096, gift mode)"), "status: odds from the mode default");
+        Press(TOGGLE);
+        Check(!g_state.active && Saw("Session: 3 resets, 0h 00m, 29.0 s/reset"), "summary when stopped with L+Down");
+        Press(TOGGLE);
+        ::simTimeMs += 40000; run(true);
+        std::string log = ReadFile(kHuntLogPath);
+        Check(g_state.found && Saw("Session: 0 resets, 0h 00m, 40.0 s/reset"), "summary when a shiny is found");
+        Check(log.find("Hours  s/reset") != std::string::npos && log.find("    0.0  32.7\n") != std::string::npos,
+              "hunt log gets hours and seconds per reset");
+        Press(UNLOCK);
+        g_state.resets = 9000; g_state.sessionStart = 0; g_state.huntSecs = 255600; g_state.timedResets = 9000;
+        Press(STATUS);
+        Check(Saw("Resets 9,000 (this session 9,000)") && Saw("28.4 s/reset, 71h 00m hunting") && Saw("88% by now, 50% by 11,839 (1/4096, gift mode)"), "status with big numbers");
+
+        Wipe(); WriteIni(ini + "shiny_odds = 1/1365\n"); FreshParty(5); Boot(); Press(TOGGLE); Press(STATUS);
+        Check(Saw("0% by now, 50% by 946 (1/1365, shiny_odds)"), "shiny_odds used by the status");
+        Press(TOGGLE);
+        hunt::Config c;
+        Check(hunt::ParseConfig("species = 1\nshiny_odds = 4096\n", c).Ok() && c.shinyOdds == 4096, "shiny_odds = 4096");
+        Check(hunt::ParseConfig("species = 1\nshiny_odds =\n", c).Ok() && c.shinyOdds == 0, "blank shiny_odds = mode default");
+        Check(!hunt::ParseConfig("species = 1\nshiny_odds = 0\n", c).Ok() && !hunt::ParseConfig("species = 1\nshiny_odds = 1/x\n", c).Ok(),
+              "bad shiny_odds rejected");
+    }
+
+    std::cout << "battery guard\n";
+    {
+        Wipe(); WriteIni(ini); FreshParty(5); Boot();
+        simBatteryLevel = 1; simCharging = 1;
+        Press(TOGGLE); Frame();
+        Check(g_state.active, "low but charging: keeps hunting");
+        simCharging = 0; Frame();
+        Check(g_state.active, "checked at most once a minute");
+        ::simTimeMs += 61000; Frame();
+        Check(!g_state.active && Saw("Battery low - hunt stopped") && Saw("Session: 0 resets"), "low and not charging: hunt stops");
+        simBatteryLevel = 5;
+        Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+        RunUntilReset(3000, [](u32 f) { if (f == 300) PutMon(6, 772, true); });
+        simBatteryLevel = 0; ::simTimeMs += 61000;
+        for (int i = 0; i < 4000; i++) Frame();
+        Check(g_state.found && Saw("SHINY FOUND after 0 resets - battery low, save NOW!"), "shiny waiting and battery low: urgent reminder");
+        bool dashes = false;
+        for (auto &n : sim::notes) dashes |= n.find("- -") != std::string::npos;
+        Check(!dashes, "never splits next to a separator dash");
+        Press(UNLOCK);
+        simPtmFails = true;
+        Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+        ::simTimeMs += 61000; Frame(); ::simTimeMs += 61000; Frame();
+        Check(g_state.active && simPtmInits > 0, "power service unavailable: guard stays off");
+        Press(TOGGLE);
+        simPtmFails = false; simBatteryLevel = 5;
+    }
 
     std::cout << "battle mode\n";
     const std::string bini = "species = 795\nmode = battle\n";

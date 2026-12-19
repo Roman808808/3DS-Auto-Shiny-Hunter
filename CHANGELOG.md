@@ -7,10 +7,16 @@
 - Shiny-lock list for Omega Ruby and Alpha Sapphire: the Hoenn starters, Castform, Kyogre, Groudon, Rayquaza and Deoxys. The refusal names the game ("... is shiny-locked in Alpha Sapphire").
 - Input scan, for games that ignore the plugin's button presses (Omega Ruby and Alpha Sapphire do): hold L+R+Y until it says done, then press L+R+X. Addresses that followed both combos are saved to `autoshinyhunter_input_scan.txt`.
 - `input_address` setting: every press the plugin makes is also written to that address (the game's own held-buttons value).
+- Status combo, L+Select: total and session resets, seconds per reset, time spent hunting, the chance you'd have found it by now, and the reset count by which the odds pass 50%.
+- `shiny_odds` setting (`4096` or `1/4096`) for the status. Blank uses the default for the mode, 1/4096 in every supported game.
+- Hunt time: the plugin times each reset with the 3DS clock and keeps the totals in the state file. Gaps over 10 minutes count as pauses. Older state files load with the time at zero.
+- Session summary when a hunt ends (L+Down, `stop_after`, battery guard or a shiny): `Session: N resets, Xh YYm, Z s/reset`.
+- Battery guard: about once a minute during a hunt, the battery is checked. Low and not charging stops the hunt; with a shiny waiting, the reminder says to save now.
+- `completed_hunts_log.txt` lines get two more columns, `Hours` and `s/reset`. An existing log keeps its old header.
 
 ### Changed (plugin)
 - The 30-second "save your game" reminder now includes the reset count: `SHINY FOUND after N resets - save your game!` (the PID is no longer shown)
-- On-screen messages longer than 50 characters are split at a space into two stacked lines so they fit the 3DS screen. The first line ends with ` -` and the second starts with `- `.
+- On-screen messages longer than 50 characters are split at a space into two stacked lines so they fit the 3DS screen. The first line ends with ` -` and the second starts with `- `. A split never lands next to a ` - ` separator.
 
 ### Changed
 - `examples/type-null.ini` sets `preview_address = 0x329B1164`, found and tested at Aether Paradise in Ultra Moon. It replaces the untested Poipole address the file suggested before.

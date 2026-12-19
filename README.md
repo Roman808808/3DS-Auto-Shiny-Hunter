@@ -68,7 +68,10 @@ USUM = Ultra Sun and Ultra Moon, SM = Sun and Moon.
 | L + D-Pad Down | Start / stop the hunt (kill switch) |
 | L + D-Pad Up | Clear the "shiny found" lock |
 | L + D-Pad Right | Hide / show the SHINY! badge |
+| L + Select | Status: resets, seconds per reset, time hunting, and the odds so far |
 | L + D-Pad Left | Scan memory for the target species (hunt must be stopped) |
+
+While a hunt runs, the plugin checks the battery about once a minute. If it's low and not charging, the hunt stops. If a shiny is waiting to be saved, the reminder tells you to save now.
 
 ## Settings
 
@@ -86,6 +89,7 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `shiny_badge` | `yes` | `no` keeps the SHINY! badge hidden (L + D-Pad Right still shows it) |
 | `shiny_reminder` | `yes` | `no` turns off the 30-second "save your game" reminder |
+| `shiny_odds` | blank | Odds the L + Select status uses, as `4096` or `1/4096`. Blank uses 1/4096 (gifts never get the Shiny Charm) |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked |
 
 Advanced, rarely needed:

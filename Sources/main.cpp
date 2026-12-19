@@ -11,6 +11,7 @@
 
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include "pk7crypt.hpp"
@@ -24,12 +25,17 @@ static const char *kVersion = "2.0.0-dev";
 // On-screen message. Anything longer than kLineMax is split at the space nearest its middle
 // and sent as two notifications ("... -" / "- ..."), so it stacks as two lines on the 3DS screen.
 static const size_t kLineMax = 50;
+// A "-" standing alone between spaces (a separator): never split right next to one.
+static bool LoneDash(const std::string &m, size_t i)
+{
+    return i < m.size() && m[i] == '-' && (i == 0 || m[i - 1] == ' ') && (i + 1 == m.size() || m[i + 1] == ' ');
+}
 static void Say(const std::string &msg)
 {
     size_t best = std::string::npos, mid = msg.size() / 2;
     if (msg.size() > kLineMax)
         for (size_t i = 1; i + 1 < msg.size(); i++)
-            if (msg[i] == ' ' && (best == std::string::npos || (i > mid ? i - mid : mid - i) < (best > mid ? best - mid : mid - best)))
+            if (msg[i] == ' ' && !LoneDash(msg, i - 1) && !LoneDash(msg, i + 1) && (best == std::string::npos || (i > mid ? i - mid : mid - i) < (best > mid ? best - mid : mid - best)))
                 best = i;
     if (best == std::string::npos) { OSD::Notify(msg); return; }
     OSD::Notify(msg.substr(0, best) + " -");
@@ -41,6 +47,7 @@ static const u32 kToggleCombo = Key::L | Key::DPadDown;
 static const u32 kUnlockCombo = Key::L | Key::DPadUp;
 static const u32 kAlertCombo  = Key::L | Key::DPadRight;
 static const u32 kScanCombo   = Key::L | Key::DPadLeft;
+static const u32 kStatusCombo = Key::L | Key::Select;
 static const u32 kResetCombo  = Key::L | Key::R | Key::Start;
 
 static const u32 kMinRunTimeout      = 900;    // 15 s floor for the adaptive timeout
@@ -119,6 +126,10 @@ struct HuntState
     u32 viaPreview;
     u32 startEc[6];     // ECs in the watched memory when the hunt started; those are never "new"
     u32 sessionStart;   // reset count when the hunt was last started with L+Down (for stop_after)
+    // Hunt time, from the 3DS clock (2.0.0). Older files load with these at 0.
+    u32 huntSecs, timedResets;       // whole hunt: seconds, and resets those seconds cover
+    u32 sessionSecs, sessionTimed;   // since the last L+Down
+    u32 lastTickLo, lastTickHi;      // osGetTime() at the last reset or start; 0 = not timing
 };
 static const u32 kMagic = 0x53484E31;   // "SHN1"
 static HuntState g_state;
@@ -143,6 +154,43 @@ static void LoadState(void)
         if (n >= 8 && f.Read(&s, n) == 0 && s.magic == kMagic) g_state = s;
         f.Close();
     }
+}
+
+// ---------------------------------------------------------------- hunt time
+// Every soft reset restarts the plugin, so time is kept in the state file. A gap of more than
+// 10 minutes between resets is a pause (console off, hunt stopped) and isn't counted.
+static const u64 kMaxGapMs = 10 * 60 * 1000;
+static u64 LastTick(void) { return ((u64)g_state.lastTickHi << 32) | g_state.lastTickLo; }
+static void SetLastTick(u64 ms) { g_state.lastTickLo = (u32)ms; g_state.lastTickHi = (u32)(ms >> 32); }
+static void AccrueTime(bool countReset)
+{
+    u64 now = osGetTime(), last = LastTick();
+    if (last && now > last && now - last <= kMaxGapMs)
+    {
+        u32 secs = (u32)((now - last + 500) / 1000);
+        g_state.huntSecs += secs; g_state.sessionSecs += secs;
+        if (countReset) { g_state.timedResets++; g_state.sessionTimed++; }
+    }
+    SetLastTick(now);
+}
+static std::string Thousands(u32 v)
+{
+    std::string t = std::to_string(v);
+    for (int i = (int)t.size() - 3; i > 0; i -= 3) t.insert((size_t)i, ",");
+    return t;
+}
+static std::string DurText(u32 secs) { return Utils::Format("%uh %02um", (unsigned)(secs / 3600), (unsigned)(secs / 60 % 60)); }
+// Seconds per reset with one decimal, e.g. "28.4"; "-" until a reset has been timed.
+static std::string RateText(u32 secs, u32 n)
+{
+    if (!n) return "-";
+    u32 tenths = (u32)(((u64)secs * 10 + n / 2) / n);
+    return Utils::Format("%u.%u", (unsigned)(tenths / 10), (unsigned)(tenths % 10));
+}
+static std::string SessionSummary(void)
+{
+    return Utils::Format("Session: %s resets, %s, %s s/reset", Thousands(g_state.resets - g_state.sessionStart).c_str(),
+                         DurText(g_state.sessionSecs).c_str(), RateText(g_state.sessionSecs, g_state.sessionTimed).c_str());
 }
 
 // ---------------------------------------------------------------- adaptive timeout
@@ -640,11 +688,14 @@ static Mon g_lastSeen = Mon::Empty;
 
 static void Stop(const std::string &why)
 {
+    AccrueTime(false);
+    SetLastTick(0);
     g_state.active = 0;
     SaveState();
     g_stage = Stage::Run;
     g_frames = 0;
     Say(why);
+    Say(SessionSummary());
 }
 // ---------------------------------------------------------------- completed hunts log
 // One line per shiny found, appended to a single file shared by all games. Written once,
@@ -678,16 +729,21 @@ static void LogCompletedHunt(const pk7::BlockA &a, u32 ec)
     std::string text;
     if (isNew)
         text = "Auto Shiny Hunter - completed hunts (date and time from the 3DS clock)\n"
-               "Date              Game         Species  Resets  PID       EC\n";
+               "Date              Game         Species  Resets  PID       EC        Hours  s/reset\n";
     std::string game = g_game ? g_game->name : Hex64(g_titleId);
-    text += Utils::Format("%s  %-11s  #%-6u  %-6u  %08X  %08X\n", NowText().c_str(), game.c_str(),
-                          (unsigned)a.species, (unsigned)g_state.resets, (unsigned)a.pid, (unsigned)ec);
+    u32 tenthHours = (u32)(((u64)g_state.huntSecs + 180) / 360);
+    text += Utils::Format("%s  %-11s  #%-6u  %-6u  %08X  %08X  %5s  %s\n", NowText().c_str(), game.c_str(),
+                          (unsigned)a.species, (unsigned)g_state.resets, (unsigned)a.pid, (unsigned)ec,
+                          g_state.timedResets ? Utils::Format("%u.%u", (unsigned)(tenthHours / 10), (unsigned)(tenthHours % 10)).c_str() : "-",
+                          RateText(g_state.huntSecs, g_state.timedResets).c_str());
     f.Write(text.c_str(), text.size());
     f.Close();
 }
 
 static void LockShiny(const pk7::BlockA &a, u32 ec)
 {
+    AccrueTime(true);   // the run that found it counts toward seconds per reset
+    SetLastTick(0);
     g_state.found = 1;
     g_state.active = 0;
     g_state.foundPid = a.pid;
@@ -695,11 +751,35 @@ static void LockShiny(const pk7::BlockA &a, u32 ec)
     LogCompletedHunt(a, ec);
     g_badgeHidden = !g_cfg.shinyBadge; g_nag = 0;
     Say(Utils::Format("SHINY after %u resets! Save your game.", (unsigned)g_state.resets));
+    Say(SessionSummary());
 }
 static void BeginReset(void) { g_stage = Stage::Reset; g_frames = 0; }
 
-static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
+// L+Select: where the hunt stands. Odds from shiny_odds, else the default for the mode.
+static void ShowStatus(void)
 {
+    if (!g_state.resets && !g_state.active)
+    {
+        Say(g_cfg.hasSpecies ? Utils::Format("No resets yet for #%u. L+Down starts the hunt.", (unsigned)g_cfg.species)
+                             : std::string("No hunt yet."));
+        return;
+    }
+    u32 n = g_cfg.shinyOdds ? g_cfg.shinyOdds : hunt::DefaultShinyOdds(g_cfg.battle, g_game ? g_game->gen : 7);
+    const char *src = g_cfg.shinyOdds ? "shiny_odds" : g_cfg.battle ? "battle mode" : "gift mode";
+    u32 r = g_state.resets;
+    double miss = n > 1 ? std::log1p(-1.0 / n) : -1e9;   // log of one reset's chance to miss
+    u32 pct = (u32)((1.0 - std::exp(miss * r)) * 100.0);
+    if (pct > 99 && n > 1) pct = 99;
+    u32 half = n > 1 ? (u32)std::ceil(std::log(0.5) / miss) : 1;
+    Say(Utils::Format("Resets %s (this session %s)", Thousands(r).c_str(), Thousands(r - g_state.sessionStart).c_str()));
+    Say(Utils::Format("%s s/reset, %s hunting", RateText(g_state.huntSecs, g_state.timedResets).c_str(),
+                      DurText(g_state.huntSecs).c_str()));
+    Say(Utils::Format("%u%% by now, 50%% by %s (1/%u, %s)", (unsigned)pct, Thousands(r + half).c_str(), (unsigned)n, src));
+}
+
+static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status)
+{
+    if (status && !toggle) { ShowStatus(); return; }
     if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
     if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
     if (scan)
@@ -723,6 +803,8 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan)
     g_state.active = 1;
     g_state.timeoutStreak = 0;
     g_state.sessionStart = g_state.resets;
+    g_state.sessionSecs = g_state.sessionTimed = 0;
+    SetLastTick(osGetTime());
     SaveState();
     g_stage = Stage::Run; g_frames = 0;
     if (g_cfg.battle)
@@ -807,24 +889,49 @@ static bool HandleTimeout(void)
     return true;
 }
 
+// ---------------------------------------------------------------- battery guard
+// Checked once a minute (and once per boot, so about once per reset) while a hunt runs or a
+// shiny waits to be saved. Low = level 1 or 0 of 5 and not charging. If the power service
+// can't be opened, the guard stays off.
+static const u64 kBatteryCheckMs = 60 * 1000;
+static bool g_ptmTried = false, g_ptmOk = false, g_batteryLow = false;
+static u64  g_lastBatteryMs = 0;
+
+static void BatteryCheck(void)
+{
+    if (!g_state.active && !g_state.found) return;
+    u64 now = osGetTime();
+    if (g_lastBatteryMs && now - g_lastBatteryMs < kBatteryCheckMs) return;
+    g_lastBatteryMs = now;
+    if (!g_ptmTried) { g_ptmTried = true; g_ptmOk = R_SUCCEEDED(ptmuInit()); }
+    if (!g_ptmOk) return;
+    u8 level = 5, charging = 0;
+    if (R_FAILED(PTMU_GetBatteryLevel(&level)) || R_FAILED(PTMU_GetBatteryChargeState(&charging))) return;
+    g_batteryLow = level <= 1 && !charging;
+    if (g_batteryLow && g_state.active) Stop("Battery low - hunt stopped. Plug in, then L+Down.");
+}
+
 static void HuntCallback(void)
 {
     bool toggle = Controller::IsKeysDown(kToggleCombo), unlock = Controller::IsKeysDown(kUnlockCombo);
     bool alert = Controller::IsKeysDown(kAlertCombo), scan = Controller::IsKeysDown(kScanCombo);
-    if (toggle || unlock || alert || scan)
+    bool status = Controller::IsKeysDown(kStatusCombo);
+    if (toggle || unlock || alert || scan || status)
     {
-        if (!g_comboHeld) { g_comboHeld = true; OnCombo(toggle, unlock, alert, scan); return; }
+        if (!g_comboHeld) { g_comboHeld = true; OnCombo(toggle, unlock, alert, scan, status); return; }
     }
     else g_comboHeld = false;
 
     if (g_scanning) { ScanStep(); return; }
+    BatteryCheck();
     if (InputScanCallback()) return;
 
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
-            Say(Utils::Format("SHINY FOUND after %u resets - save your game!",
-                                      (unsigned)g_state.resets));
+            Say(Utils::Format(g_batteryLow ? "SHINY FOUND after %u resets - battery low, save NOW!"
+                                           : "SHINY FOUND after %u resets - save your game!",
+                              (unsigned)g_state.resets));
         return;
     }
     if (!g_state.active) return;
@@ -850,6 +957,7 @@ static void HuntCallback(void)
             g_state.viaPreview = viaPreview;
             if (IsShiny(a)) { LockShiny(a, ec); return; }
             RecordArrival(g_frames);
+            AccrueTime(true);
             g_state.resets++;
             g_state.timeoutStreak = 0;
             SaveState();
@@ -913,13 +1021,14 @@ int main(void)
     if (g_state.active && g_cfgOk && g_cfg.stopAfter && g_state.resets - g_state.sessionStart >= g_cfg.stopAfter)
     {
         g_state.active = 0;
+        SetLastTick(0);
         SaveState();
         stoppedAfter = true;
     }
 
     PluginMenu *menu = new PluginMenu("Auto Shiny Hunter", 1, 0, 0,
         "Soft-reset hunts for gifts and static encounters. Settings: autoshinyhunter.ini.\n"
-        "L+Down: start/stop. L+Left: scan. L+Up: clear lock. L+Right: hide badge.");
+        "L+Down: start/stop. L+Select: status. L+Left: scan. L+Up: clear lock. L+Right: hide badge.");
     menu->SynchronizeWithFrame(true);
     menu->Callback(HuntCallback);
     OSD::Run(ShinyBadge);
@@ -934,8 +1043,11 @@ int main(void)
         Say(Utils::Format("%s battle addresses are unconfirmed. Watch the first run.", g_game->name));
 
     if (stoppedAfter)
+    {
         Say(Utils::Format("Stopped after %u resets (stop_after). Total: %u. L+Down starts another session.",
                                   (unsigned)(g_state.resets - g_state.sessionStart), (unsigned)g_state.resets));
+        Say(SessionSummary());
+    }
     else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
     else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
     else if (g_cfgOk)        Say(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
