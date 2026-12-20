@@ -100,6 +100,7 @@ static void Boot()
     g_ptmTried = false; g_ptmOk = false; g_batteryLow = false; g_lastBatteryMs = 0;
     g_numScanning = false; g_nNum = 0; g_numRounds = 0; g_numFull = false;
     g_overlayOn = false; g_chainNow = 0; g_chainBest = 0; g_chainTick = 0; g_chainAddr = 0;
+    g_dexNow = 0; g_dexBest = 0; g_dexSpecies = 0; g_dexLevel = 0; g_dexAddr = 0; g_levelsAddr = 0; g_levelsOk = false;
     sim::osds.clear(); sim::osd = nullptr;
     g_stage = Stage::Run; g_frames = 0; g_nag = 0; g_comboHeld = false; g_lastSeen = Mon::Empty;
     sim::notes.clear(); sim::resetPresses = 0;
@@ -677,8 +678,8 @@ int main()
         Check(hunt::ParseConfig("mode = chain\nchain = fishing\nshiny_charm = yes\n", c).Ok() && c.chain && c.chainType == 1 && c.shinyCharm,
               "chain mode: fishing with the Charm");
         Check(hunt::ParseConfig("mode = chain\n", c).Ok() && c.chainType == 0 && !c.shinyCharm, "chain mode: auto by default, no species needed");
-        Check(!hunt::ParseConfig("mode = chain\nchain = dexnav\n", c).Ok() && hunt::ParseConfig("mode = chain\nchain = dexnav\nspecies = 41\n", c).Ok(),
-              "chain = dexnav needs species");
+        Check(hunt::ParseConfig("mode = chain\nchain = dexnav\n", c).Ok() && hunt::ParseConfig("mode = chain\nchain = dexnav\nspecies = 41\n", c).Ok(),
+              "chain = dexnav: species optional");
         Check(!hunt::ParseConfig("mode = chain\nchain = surfing\n", c).Ok() && !hunt::ParseConfig("mode = chain\nchain_address = 0x123\n", c).Ok(),
               "bad chain type and address rejected");
         Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
@@ -752,6 +753,43 @@ int main()
         sim::titleId = 0x000400000011C500ull;
         WriteIni("mode = chain\n"); Boot();
         Check(g_chainAddr == 0x08D3B460 && !Saw("No chain fishing counter"), "Alpha Sapphire: built-in chain fishing counter");
+        // DexNav (Alpha Sapphire): chain counter, search levels, species from encounters.
+        Check(DexNavOdds(0, 1, false) == 4096 && DexNavOdds(16, 1, false) == 2906 && DexNavOdds(1, 1, true) == 1344
+              && DexNavOdds(33, 1, false) == 2252 && DexNavOdds(33, 1, true) == 804 && DexNavOdds(50, 1, false) == 1838,
+              "DexNav odds match Serebii's table");
+        {
+            u8 *dn = sim::Map(0x08D3B000, 0x1000);
+            u8 *lv = sim::Map(0x08C82000, 0x1000);
+            auto setLevel = [&](u32 dex, u16 v) { std::memcpy(lv + 0x668 + 2 * dex, &v, 2); };
+            auto setDex = [&](u8 v) { dn[0x57C] = v; };
+            setLevel(261, 145); setLevel(265, 12); setDex(0);
+            WriteIni("mode = chain\nspecies = 261\n"); Boot();
+            Check(g_chainKind == ChainKind::DexNav && g_levelsOk && g_dexSpecies == 261, "Alpha Sapphire: DexNav found, starts on species from the .ini");
+            Press(TOGGLE); for (int i = 0; i < 16; i++) Frame();
+            Check(overlayText() == Utils::Format("Fishing chain 0 - 1/4096"), "auto: fishing shown while no DexNav chain runs");
+            setDex(23); setLevel(261, 146); for (int i = 0; i < 16; i++) Frame();
+            Check(g_dexSpecies == 261 && overlayText() == Utils::Format("DexNav chain 23 - #261 Lv 146 - 1/%u", (unsigned)DexNavOdds(146, 24, false)),
+                  "DexNav chain shown with the encountered species' level");
+            sim::drawn.clear(); sim::osds[1](top);
+            Check(sim::drawn.size() == 2 && sim::drawn[0] == "Poochyena's Odds", "name line above the odds");
+            setDex(24); setLevel(265, 13); for (int i = 0; i < 16; i++) Frame();
+            Check(g_dexSpecies == 265 && overlayText().find("#265 Lv 13") != std::string::npos, "a different species encountered: switches to it");
+            sim::drawn.clear(); sim::osds[1](top);
+            Check(sim::drawn[0] == "Wurmple's Odds", "and names it");
+            setDex(49); for (int i = 0; i < 16; i++) Frame();
+            Check(overlayText().find("(50th next)") != std::string::npos, "50th encounter flagged");
+            Press(Key::L | Key::Select);
+            Check(Saw("Wurmple: DexNav chain 49 (best 49), search level 13") && Saw("50th: 1/") && Saw("4% boost: 1/"), "DexNav status");
+            setDex(0); for (int i = 0; i < 16; i++) Frame();
+            Check(Saw("DexNav chain broken (was 49)"), "DexNav break reported");
+            for (u32 d = 300; d < 310; d++) setLevel(d, 5);   // many at once (a save loaded): no switch
+            for (int i = 0; i < 16; i++) Frame();
+            Check(g_dexSpecies == 265, "many level changes at once don't switch species");
+            WriteIni("mode = chain\nchain = dexnav\n"); Boot();
+            Check(g_chainKind == ChainKind::DexNav && g_dexSpecies == 0, "chain = dexnav without species");
+            Press(TOGGLE); for (int i = 0; i < 16; i++) Frame();
+            Check(overlayText() == "DexNav chain 0 - no species yet", "no species yet until an encounter");
+        }
         sim::titleId = 0x0004000000164800ull;
         WriteIni("mode = chain\nchain = fishing\n"); Boot();
         Check(g_chainAddr == 0 && Saw("No chain fishing counter known for Sun yet"), "a game without a counter says how to find it");
@@ -759,7 +797,7 @@ int main()
         Check(Saw("No chain counter for this game yet"), "L+Down without a counter");
         sim::titleId = 0x00040000001B5000ull;
         WriteIni("mode = chain\n"); Boot();
-        Check(Saw("only chain fishing is supported so far"), "Gen 7 (SOS): not supported yet, says so");
+        Check(Saw("SOS chains aren't supported yet"), "Gen 7 (SOS): not supported yet, says so");
     }
 
     std::cout << "ORAS input hook\n";

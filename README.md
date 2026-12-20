@@ -50,6 +50,8 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
 
 **Chain fishing** (`mode = chain`, X, Y, Omega Ruby and Alpha Sapphire): no hunting. **L + D-Pad Down** shows `Fishing chain N - 1/odds` on the top screen, **L + Select** shows the chain, your best this session and the odds, and a broken chain is reported. Set `shiny_charm = yes` if you have it. Running from or catching the Pokémon keeps the chain; moving or a missed hook breaks it. Pressing L + D-Pad Left turns your character, so use the combos during the battle. See `examples/chain-fishing.ini`.
 
+**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
+
 **Wormhole legendaries** only appear once you step onto a spot, and the plugin can't walk: Gen 7 only moves with the Circle Pad, which a plugin can't press. Save one step before the spot and hold the Circle Pad toward it with a rubber band; the plugin does the rest. Take the band off before catching. See `examples/wormhole-legendary.ini`.
 
 It then resets until a shiny appears, showing `Reset N - not shiny` each time. On a shiny it stops all input, shows a **SHINY!** badge and reminds you to save every 30 seconds. Each shiny is logged in `/luma/plugins/completed_hunts_log.txt`.
@@ -92,7 +94,7 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 | Key | Default | Meaning |
 |---|---|---|
 | `species` | required | National Dex number, 1–807. Ignored in egg mode |
-| `mode` | `gift` | `gift`, `battle`, `egg` (lists your eggs' ESVs) or `chain` (chain fishing overlay) |
+| `mode` | `gift` | `gift`, `battle`, `egg` (lists your eggs' ESVs) or `chain` (chain fishing / DexNav overlay) |
 | `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
 | `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
@@ -105,7 +107,7 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked |
 | `esv_watch` | off | Egg mode: up to 8 more TSVs (0–4095), comma-separated. Eggs that hatch shiny for them are flagged |
 | `egg_auto` | `yes` | Egg mode: `no` only lists eggs when you press L + D-Pad Down |
-| `chain` / `shiny_charm` | `auto` / `no` | Chain mode: which chain (`auto`, `fishing`) and whether the Shiny Charm's attempts count in the odds shown |
+| `chain` / `shiny_charm` | `auto` / `no` | Chain mode: which chain (`auto`, `fishing`, `dexnav`) and whether the Shiny Charm's attempts count in the odds shown |
 
 Advanced, rarely needed:
 

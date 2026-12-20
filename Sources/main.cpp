@@ -16,6 +16,7 @@
 #include <string>
 #include "pk7crypt.hpp"
 #include "hunt_config.hpp"
+#include "species_names.hpp"
 
 namespace CTRPluginFramework
 {
@@ -758,13 +759,25 @@ static bool ShinyBadge(const Screen &scr)
 
 // ---------------------------------------------------------------- chain overlay (chain mode)
 // Chain fishing (Gen 6): each consecutive hook adds two shiny attempts, up to a chain of 20
-// (41 attempts); the Shiny Charm adds two more (Bulbapedia, "Fishing"). The counter is one
-// byte at Game::fishChain, or at chain_address if set. L+Down shows or hides the overlay.
-static const u32 kChainPollFrames = 10;
-static volatile u32 g_chainAddr = 0;      // 0 = no counter known for this game
-static volatile u32 g_chainNow = 0;
+// (41 attempts); the Shiny Charm adds two more (Bulbapedia, "Fishing").
+// DexNav (ORAS): the odds come from the species' search level, not the chain. Each encounter
+// gets 1 forced-shiny check (+4 on a random 4% boost, +2 with the Shiny Charm, +5 on the 50th
+// and +10 on the 100th encounter of a chain), each passing with target/10000, where the target
+// grows 6 per level to 100, 2 per level to 200, then 1 per level, divided by 100 and rounded up.
+// On top of that is the normal 1/4096 (three rolls with the Charm). This reproduces Serebii's
+// DexNav table. The species shown is the last one whose search level went up (an encounter),
+// or species from the .ini until then.
+// Counters are one byte; search levels are u16 per species. L+Down shows or hides the overlay.
+static const u32 kChainPollFrames = 15;   // 4 times a second
+enum class ChainKind : u8 { None, Fishing, DexNav };
+static ChainKind     g_chainKind = ChainKind::None;
+static volatile u32  g_chainAddr = 0;      // fishing counter (or chain_address)
+static u32           g_dexAddr = 0, g_levelsAddr = 0;
+static volatile u32  g_chainNow = 0, g_dexNow = 0, g_dexSpecies = 0, g_dexLevel = 0;
 static volatile bool g_overlayOn = false;
-static u32 g_chainBest = 0, g_chainTick = 0;
+static u32 g_chainBest = 0, g_dexBest = 0, g_chainTick = 0;
+static u16 g_levelsSeen[722];
+static bool g_levelsOk = false;
 
 static u32 FishingOdds(u32 chain)   // 1 in N for the next hook
 {
@@ -773,50 +786,138 @@ static u32 FishingOdds(u32 chain)   // 1 in N for the next hook
     return (u32)(1.0 / p + 0.5);
 }
 
-static void ResolveChain(std::vector<std::string> &warnings)
+static u32 DexNavTarget(u32 level)
 {
-    g_chainAddr = 0;
-    if (!g_cfg.chain) return;
-    bool gen6 = g_game && g_game->gen == 6;
-    u8 type = g_cfg.chainType ? g_cfg.chainType : (gen6 ? 1 : 3);   // auto: fishing in Gen 6, SOS in Gen 7
-    if (type != 1) { warnings.push_back("Chain mode: only chain fishing is supported so far (DexNav and SOS are coming)."); return; }
-    if (g_cfg.chainAddress) g_chainAddr = g_cfg.chainAddress;
-    else if (g_game && g_game->fishChain) g_chainAddr = g_game->fishChain;
-    else warnings.push_back(Utils::Format("No chain fishing counter known for %s yet. Find it with L+Left, then set chain_address.",
-                                          g_game ? g_game->name : "this game"));
+    u32 base = level <= 100 ? 6 * level : level <= 200 ? 600 + 2 * (level - 100) : 800 + (level - 200);
+    return (base + 99) / 100;
+}
+// 1 in N for an encounter that is number `encounter` of the chain.
+static u32 DexNavOdds(u32 level, u32 encounter, bool boost)
+{
+    u32 checks = 1 + (g_cfg.shinyCharm ? 2 : 0) + (boost ? 4 : 0) + (encounter == 50 ? 5 : encounter == 100 ? 10 : 0);
+    double miss = std::pow(4095.0 / 4096.0, g_cfg.shinyCharm ? 3.0 : 1.0)
+                * std::pow(1.0 - DexNavTarget(level) / 10000.0, (double)checks);
+    return (u32)(1.0 / (1.0 - miss) + 0.5);
 }
 
-static u32 ReadChain(void)
+static bool RangeReadable(u32 addr, u32 size)
 {
-    u8 v = 0;
-    return g_chainAddr && Process::Read8(g_chainAddr, v) ? v : 0;
+    MemInfo mi; PageInfo pi;
+    return R_SUCCEEDED(svcQueryMemory(&mi, &pi, addr)) && Readable(mi) && (u64)mi.base_addr + mi.size >= (u64)addr + size;
+}
+
+static void ResolveChain(std::vector<std::string> &warnings)
+{
+    g_chainKind = ChainKind::None; g_chainAddr = g_dexAddr = g_levelsAddr = 0; g_levelsOk = false;
+    g_dexSpecies = g_cfg.hasSpecies ? g_cfg.species : 0;
+    if (!g_cfg.chain) return;
+    bool gen6 = g_game && g_game->gen == 6;
+    u8 type = g_cfg.chainType;
+    if (type == 3 || (type == 0 && !gen6)) { warnings.push_back("Chain mode: SOS chains aren't supported yet."); return; }
+    const char *name = g_game ? g_game->name : "this game";
+    if (type == 2 || (type == 0 && g_game && g_game->dexnavChain))   // auto in ORAS: DexNav while one runs, else fishing
+    {
+        g_dexAddr = type == 2 && g_cfg.chainAddress ? g_cfg.chainAddress : (g_game ? g_game->dexnavChain : 0);
+        g_levelsAddr = g_game ? g_game->searchLevels : 0;
+        if (g_levelsAddr && RangeReadable(g_levelsAddr, sizeof g_levelsSeen))
+        {
+            std::memcpy(g_levelsSeen, reinterpret_cast<const void *>(g_levelsAddr), sizeof g_levelsSeen);
+            g_levelsOk = true;
+        }
+        if (!g_dexAddr) { if (type == 2) warnings.push_back(Utils::Format("No DexNav counter known for %s.", name)); }
+        else g_chainKind = ChainKind::DexNav;
+        if (type == 2) return;
+    }
+    g_chainAddr = g_cfg.chainAddress ? g_cfg.chainAddress : (g_game ? g_game->fishChain : 0);   // type is fishing or auto here
+    if (!g_chainAddr && !g_dexAddr)
+        warnings.push_back(Utils::Format("No chain fishing counter known for %s yet. Find it with L+Left, then set chain_address.", name));
+    if (g_chainAddr && g_chainKind == ChainKind::None) g_chainKind = ChainKind::Fishing;
+}
+
+static u32 Read1(u32 addr) { u8 v = 0; return addr && Process::Read8(addr, v) ? v : 0; }
+static u32 LevelOf(u32 dex) { return g_levelsOk && dex >= 1 && dex <= 721 ? g_levelsSeen[dex] : 0; }
+
+// Which display: DexNav while a DexNav chain runs (or chain = dexnav), else fishing.
+static bool ShowingDexNav(void)
+{
+    if (!g_dexAddr) return false;
+    if (!g_chainAddr || g_cfg.chainType == 2) return true;
+    return g_dexNow > 0;
 }
 
 static void ChainTick(void)
 {
-    if (!g_chainAddr || ++g_chainTick % kChainPollFrames != 1) return;
-    u32 now = ReadChain(), was = g_chainNow;
-    if (now > g_chainBest) g_chainBest = now;
-    if (was > 0 && now == 0) Say(Utils::Format("Chain broken (was %u)", (unsigned)was));
-    g_chainNow = now;
+    if (g_chainKind == ChainKind::None || ++g_chainTick % kChainPollFrames != 1) return;
+    if (g_chainAddr)
+    {
+        u32 now = Read1(g_chainAddr), was = g_chainNow;
+        if (now > g_chainBest) g_chainBest = now;
+        if (was > 0 && now == 0) Say(Utils::Format("Chain broken (was %u)", (unsigned)was));
+        g_chainNow = now;
+    }
+    if (g_dexAddr)
+    {
+        u32 now = Read1(g_dexAddr), was = g_dexNow;
+        if (now > g_dexBest) g_dexBest = now;
+        if (was > 0 && now == 0) Say(Utils::Format("DexNav chain broken (was %u)", (unsigned)was));
+        g_dexNow = now;
+    }
+    if (g_levelsOk)
+    {
+        // The species just encountered is the one whose search level went up. More than a few
+        // changes at once (a save loaded, say) just resyncs.
+        const u16 *live = reinterpret_cast<const u16 *>(g_levelsAddr);
+        u32 changed = 0, up = 0;
+        for (u32 dex = 1; dex <= 721; dex++)
+            if (live[dex] != g_levelsSeen[dex]) { if (live[dex] > g_levelsSeen[dex] && !up) up = dex; changed++; }
+        if (changed) std::memcpy(g_levelsSeen, live, sizeof g_levelsSeen);
+        if (up && changed <= 3) g_dexSpecies = up;
+        g_dexLevel = LevelOf(g_dexSpecies);
+    }
+}
+
+static std::string DexNavLine(void)
+{
+    if (!g_dexSpecies) return Utils::Format("DexNav chain %u - no species yet", (unsigned)g_dexNow);
+    u32 next = g_dexNow + 1;
+    std::string line = Utils::Format("DexNav chain %u - #%u Lv %u - 1/%u", (unsigned)g_dexNow, (unsigned)g_dexSpecies,
+                                     (unsigned)g_dexLevel, (unsigned)DexNavOdds(g_dexLevel, next, false));
+    if (next == 50 || next == 100) line += Utils::Format(" (%uth next)", (unsigned)next);
+    return line;
 }
 
 static void ShowChainStatus(void)
 {
-    if (!g_chainAddr) { Say("No chain counter for this game yet (see the launch message)."); return; }
-    u32 c = ReadChain();
+    if (g_chainKind == ChainKind::None) { Say("No chain counter for this game yet (see the launch message)."); return; }
+    if (ShowingDexNav())
+    {
+        const char *name = hunt::SpeciesName(g_dexSpecies);
+        u32 lv = g_dexLevel;
+        Say(Utils::Format("%s: DexNav chain %u (best %u), search level %u", name ? name : "No species yet",
+                          (unsigned)g_dexNow, (unsigned)(g_dexNow > g_dexBest ? g_dexNow : g_dexBest), (unsigned)lv));
+        Say(Utils::Format("Next: 1/%u - 4%% boost: 1/%u", (unsigned)DexNavOdds(lv, g_dexNow + 1, false), (unsigned)DexNavOdds(lv, g_dexNow + 1, true)));
+        Say(Utils::Format("50th: 1/%u - 100th: 1/%u", (unsigned)DexNavOdds(lv, 50, false), (unsigned)DexNavOdds(lv, 100, false)));
+        return;
+    }
+    u32 c = Read1(g_chainAddr);
     Say(Utils::Format("Fishing chain %u (best this session %u)", (unsigned)c, (unsigned)(c > g_chainBest ? c : g_chainBest)));
     Say(Utils::Format("This hook: 1/%u - 20+: 1/%u%s", (unsigned)FishingOdds(c), (unsigned)FishingOdds(20),
                       g_cfg.shinyCharm ? " (Shiny Charm)" : ""));
 }
 
+// CTRPF's small built-in font: much cheaper per frame than the system font, which lagged X/Y.
 static bool ChainOverlay(const Screen &scr)
 {
-    if (!g_cfg.chain || !g_overlayOn || !g_chainAddr || !scr.IsTop) return false;
+    if (!g_cfg.chain || !g_overlayOn || g_chainKind == ChainKind::None || !scr.IsTop) return false;
+    if (ShowingDexNav())
+    {
+        const char *name = hunt::SpeciesName(g_dexSpecies);
+        scr.Draw(name ? std::string(name) + "'s Odds" : std::string("DexNav"), 6, 6, kWhite, kInk);
+        scr.Draw(DexNavLine(), 6, 17, kWhite, kInk);
+        return true;
+    }
     u32 c = g_chainNow;
-    std::string text = Utils::Format("Fishing chain %u - 1/%u", (unsigned)c, (unsigned)FishingOdds(c));
-    // CTRPF's small built-in font: much cheaper per frame than the system font, which lagged X/Y.
-    scr.Draw(text, 6, 6, kWhite, kInk);
+    scr.Draw(Utils::Format("Fishing chain %u - 1/%u", (unsigned)c, (unsigned)FishingOdds(c)), 6, 6, kWhite, kInk);
     return true;
 }
 
@@ -987,7 +1088,7 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status
     if (g_cfg.chain && scan && !unlock && !alert) { NumberSearch(); return; }
     if (g_cfg.chain && toggle && !unlock && !alert)
     {
-        if (!g_chainAddr) { Say("No chain counter for this game yet (see the launch message)."); return; }
+        if (g_chainKind == ChainKind::None) { Say("No chain counter for this game yet (see the launch message)."); return; }
         g_overlayOn = !g_overlayOn;
         Say(g_overlayOn ? "Chain overlay on." : "Chain overlay off.");
         return;

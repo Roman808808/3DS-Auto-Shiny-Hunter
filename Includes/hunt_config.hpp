@@ -260,7 +260,7 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
 
     if (cfg.egg) { cfg.species = 0; cfg.hasSpecies = false; }   // egg mode never uses species
     else if (!speciesError.empty()) r.errors.push_back(speciesError);
-    else if (cfg.chain) { if (cfg.chainType == 2 && !cfg.hasSpecies) r.errors.push_back("chain = dexnav needs species"); }
+    else if (cfg.chain) {}   // species is optional: DexNav uses it only until it sees an encounter
     else if (!cfg.hasSpecies) r.errors.push_back("species is missing");
     if (cfg.pressFrames >= cfg.mashInterval)
     {
@@ -294,20 +294,23 @@ struct Game
     uint8_t         gen;             // 6 or 7 (Gen 6 needs the input hook)
     uint8_t         locks;           // shiny-lock list: 0 = Gen 7, 1 = ORAS, 2 = X/Y
     uint32_t        fishChain;       // chain fishing counter (1 byte); 0 = not known
+    uint32_t        dexnavChain;     // DexNav chain counter (1 byte); 0 = not known
+    uint32_t        searchLevels;    // DexNav search levels: u16 per species at searchLevels + 2 * dex; 0 = none
 };
 
 static const Game kGames[] = {
-    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0, 0 },
-    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0, 0 },
-    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0 },
-    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0 },
-    // Gen 6. Party, battle copies and chain fishing counter found in Alpha Sapphire; Omega Ruby shares the layout.
-    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460 },
-    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460 },
+    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0, 0, 0, 0 },
+    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0, 0, 0, 0 },
+    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0, 0, 0, 0 },
+    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0, 0, 0, 0 },
+    // Gen 6. Party, battle copies, chain fishing and DexNav counters and search levels found in Alpha Sapphire;
+    // Omega Ruby shares the layout.
+    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460, 0x08D3B57C, 0x08C82668 },
+    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460, 0x08D3B57C, 0x08C82668 },
     // X / Y: party and chain fishing counter found in X v1.5; Y assumed to share them. No battle copies:
     // X/Y's static legendaries are all shiny-locked, so gift mode is the one to use.
-    { 0x0004000000055D00ull, "Pokemon X",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2, 0x08D1B2C4 },
-    { 0x0004000000055E00ull, "Pokemon Y",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2, 0x08D1B2C4 },
+    { 0x0004000000055D00ull, "Pokemon X",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2, 0x08D1B2C4, 0, 0 },
+    { 0x0004000000055E00ull, "Pokemon Y",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2, 0x08D1B2C4, 0, 0 },
 };
 
 inline const Game *FindGame(uint64_t tid)
