@@ -8,7 +8,7 @@
 - Egg mode pauses a running hunt without touching its reset count, time or shiny lock.
 
 ### Changed (plugin)
-- `species = none` is accepted (needed for egg mode); gift and battle modes still report `species is missing`.
+- `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; gift and battle modes still require it.
 
 ### Added
 - `examples/eggs.ini`.

@@ -803,7 +803,8 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status
     {
         if (g_state.active) { Say("Stop the hunt (L+Down) before scanning."); return; }
         if (g_scanning) { g_scanning = false; Say("Scan cancelled."); return; }
-        if (!g_cfg.hasSpecies) { Say(g_cfgOk ? std::string("Set species in autoshinyhunter.ini to scan.") : g_cfgError); return; }
+        if (g_cfg.egg) { Say("The scanner isn't used in egg mode."); return; }
+        if (!g_cfg.hasSpecies) { Say(g_cfgError); return; }
         BeginScan();
         Say(Utils::Format("Scanning for species #%u... (L+Left cancels)", (unsigned)g_cfg.species));
         return;

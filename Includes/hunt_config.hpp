@@ -88,6 +88,7 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
     ParseResult r;
     cfg = Config();
     bool seenPress = false;
+    std::string speciesError;
     int n = 0;
     size_t pos = 0;
     while (pos <= text.size())
@@ -113,9 +114,10 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
 
         if (key == "species")
         {
-            if (lval == "none") { cfg.species = 0; cfg.hasSpecies = false; }   // fine in egg mode
-            else if (!num || v < 1 || v > 807) bad("a species number from 1 to 807");
-            else { cfg.species = (uint16_t)v; cfg.hasSpecies = true; }
+            // Checked after the loop: egg mode ignores species, whatever it says.
+            if (lval == "none") { cfg.species = 0; cfg.hasSpecies = false; speciesError.clear(); }
+            else if (!num || v < 1 || v > 807) speciesError = Line(n) + key + " must be a species number from 1 to 807";
+            else { cfg.species = (uint16_t)v; cfg.hasSpecies = true; speciesError.clear(); }
         }
         else if (key == "tsv")
         {
@@ -232,7 +234,9 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         else r.warnings.push_back(Line(n) + "unknown key '" + key + "' ignored");
     }
 
-    if (!cfg.hasSpecies && !cfg.egg) r.errors.push_back("species is missing");
+    if (cfg.egg) { cfg.species = 0; cfg.hasSpecies = false; }   // egg mode never uses species
+    else if (!speciesError.empty()) r.errors.push_back(speciesError);
+    else if (!cfg.hasSpecies) r.errors.push_back("species is missing");
     if (cfg.pressFrames >= cfg.mashInterval)
     {
         if (seenPress) r.errors.push_back("press_frames must be smaller than mash_interval");

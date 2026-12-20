@@ -656,6 +656,13 @@ int main()
         hunt::Config c;
         Check(!hunt::ParseConfig("mode = egg\nesv_watch = 5000\n", c).Ok(), "esv_watch out of range rejected");
         Check(hunt::ParseConfig("mode = egg\negg_auto = no\n", c).Ok() && !c.eggAuto, "egg_auto = no");
+        Check(hunt::ParseConfig("species = 772\nmode = egg\n", c).Ok() && !c.hasSpecies && c.species == 0, "egg mode ignores a set species");
+        Check(hunt::ParseConfig("species = banana\nmode = egg\n", c).Ok(), "egg mode ignores even a bad species line");
+        Check(!hunt::ParseConfig("species = banana\n", c).Ok(), "gift mode still rejects a bad species");
+        Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE); Press(TOGGLE);
+        u32 kept = g_state.resets;
+        WriteIni("species = 25\nmode = egg\n"); Boot();
+        Check(g_cfgOk && g_state.species == 772 && g_state.resets == kept, "egg mode with another species leaves the hunt's count alone");
     }
 
     std::cout << "ORAS input hook\n";

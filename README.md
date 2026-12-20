@@ -87,7 +87,7 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 
 | Key | Default | Meaning |
 |---|---|---|
-| `species` | required | National Dex number, 1–807. `none` is fine in egg mode |
+| `species` | required | National Dex number, 1–807. Ignored in egg mode |
 | `mode` | `gift` | `gift`, `battle`, or `egg` (lists your eggs' ESVs instead of hunting) |
 | `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
 | `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
