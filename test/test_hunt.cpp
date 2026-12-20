@@ -29,7 +29,7 @@ static std::mt19937 rng(77);
 static const u16 TID = 12345, SID = 54321;
 static const u16 MYTSV = (TID ^ SID) >> 4;
 
-static void PutMon(u32 slot, u16 species, bool shiny, u16 tid = TID, u16 sid = SID, u32 ec = 0)
+static void PutMon(u32 slot, u16 species, bool shiny, u16 tid = TID, u16 sid = SID, u32 ec = 0, int egg = -1, u32 esv = 0xFFFF)
 {
     uint8_t d[kStoredSize];
     for (auto &b : d) b = (uint8_t)rng();
@@ -39,6 +39,9 @@ static void PutMon(u32 slot, u16 species, bool shiny, u16 tid = TID, u16 sid = S
     u32 pid;
     do { pid = rng(); } while (!shiny && Psv(pid) == tsv);
     if (shiny) { u16 hi = (u16)(pid >> 16); u16 lo = (u16)(hi ^ (tsv << 4) ^ (pid & 0xF)); pid = ((u32)hi << 16) | lo; }
+    if (esv <= 4095) { u16 hi = (u16)(pid >> 16); pid = ((u32)hi << 16) | (u16)(hi ^ (esv << 4) ^ (pid & 0xF)); }
+    if (egg == -1) d[0x77] &= ~0x40;           // not an egg unless asked
+    else d[0x77] = (u8)((d[0x77] & ~0x40) | (egg ? 0x40 : 0));
     wr16(d + 0x08, species); wr16(d + 0x0C, tid); wr16(d + 0x0E, sid);
     std::memcpy(d + 0x18, &pid, 4);
     Encrypt(d);
@@ -220,7 +223,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 2.0.0 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 3.0.0-dev - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });
@@ -620,6 +623,40 @@ int main()
     Check(frames < 50, "unmapped memory is skipped quickly");
     Check(Saw("Scan done: 4 hit(s)") && Saw("08102F18  PID"), "result messages");
     Check(g_scanDone == ScanTotal(), "progress reaches exactly 100%");
+
+    std::cout << "egg mode\n";
+    {
+        const u16 myTsv = (TID ^ SID) >> 4;
+        Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+        u32 resetsBefore = g_state.resets; bool wasActive = g_state.active;
+        WriteIni("species = none\nmode = egg\nesv_watch = 3077, 512\n"); Boot();
+        Check(g_cfgOk && g_cfg.egg && g_cfg.nEsvWatch == 2 && Saw("Egg mode. L+Down lists the eggs"), "egg mode loads without species");
+        Check(wasActive && !g_state.active && g_state.resets == resetsBefore && g_state.species == 772 && Saw("the hunt is paused"),
+              "egg mode pauses the hunt, keeps its count and species");
+        FreshParty(1);
+        PutMon(2, 133, false, TID, SID, 0, 1, myTsv);
+        PutMon(3, 133, false, TID, SID, 0, 1, 3077);
+        PutMon(4, 133, false, TID, SID, 0, 1, 1234);
+        Press(TOGGLE);
+        Check(Saw(Utils::Format("Eggs (your TSV %04u):", (unsigned)myTsv)), "egg list: your TSV from the eggs");
+        Check(Saw(Utils::Format("Slot 2: #133 egg, ESV %04u - SHINY for you", (unsigned)myTsv)), "egg that hatches shiny for you");
+        Check(Saw("Slot 3: #133 egg, ESV 3077 - matches 3077"), "egg matching an esv_watch TSV");
+        Check(Saw("Slot 4: #133 egg, ESV 1234") && !Saw("Slot 1:") && !g_state.active, "plain egg listed, non-egg skipped, no hunt started");
+        std::string eggs = ReadFile(g_dir + "/autoshinyhunter_eggs.txt");
+        Check(eggs.find("Slot 3: #133 egg, ESV 3077") != std::string::npos, "egg list saved to autoshinyhunter_eggs.txt");
+        for (int i = 0; i < 130; i++) Frame();
+        PutMon(5, 25, false, TID, SID, 0, 1, 99);
+        for (int i = 0; i < 70; i++) Frame();
+        Check(Saw("New egg - Slot 5: #25 egg, ESV 0099"), "egg_auto: a new egg is listed when it arrives");
+        Check(!Saw("New egg - Slot 2"), "eggs already there aren't announced again");
+        FreshParty(1); Boot(); Press(TOGGLE);
+        Check(Saw("No eggs in the party."), "no eggs");
+        WriteIni("species = none\nmode = gift\n"); Boot();
+        Check(!g_cfgOk && Saw("species is missing"), "gift mode still needs species");
+        hunt::Config c;
+        Check(!hunt::ParseConfig("mode = egg\nesv_watch = 5000\n", c).Ok(), "esv_watch out of range rejected");
+        Check(hunt::ParseConfig("mode = egg\negg_auto = no\n", c).Ok() && !c.eggAuto, "egg_auto = no");
+    }
 
     std::cout << "ORAS input hook\n";
     {

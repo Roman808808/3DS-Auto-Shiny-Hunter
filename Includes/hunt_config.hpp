@@ -26,6 +26,10 @@ struct Config
     bool     ignoreShinyLock = false;
     bool     shinyBadge = true;       // show the SHINY! badge when a shiny is found
     bool     battle = false;          // mode = battle: static encounters, read from battle memory
+    bool     egg = false;             // mode = egg: L+Down lists the party eggs' ESVs; no hunting
+    uint16_t esvWatch[8] = {};        // esv_watch: other TSVs to flag eggs for (friends, trades)
+    uint8_t  nEsvWatch = 0;
+    bool     eggAuto = true;          // egg_auto: list a new egg as soon as it joins the party
     uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
@@ -109,7 +113,8 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
 
         if (key == "species")
         {
-            if (!num || v < 1 || v > 807) bad("a species number from 1 to 807");
+            if (lval == "none") { cfg.species = 0; cfg.hasSpecies = false; }   // fine in egg mode
+            else if (!num || v < 1 || v > 807) bad("a species number from 1 to 807");
             else { cfg.species = (uint16_t)v; cfg.hasSpecies = true; }
         }
         else if (key == "tsv")
@@ -120,9 +125,10 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         }
         else if (key == "mode")
         {
-            if (lval == "battle") cfg.battle = true;
-            else if (lval == "gift") cfg.battle = false;
-            else bad("gift or battle");
+            if (lval == "battle") { cfg.battle = true; cfg.egg = false; }
+            else if (lval == "gift") { cfg.battle = false; cfg.egg = false; }
+            else if (lval == "egg") { cfg.battle = false; cfg.egg = true; }
+            else bad("gift, battle or egg");
         }
         else if (key == "battle_address")
         {
@@ -190,6 +196,34 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
             else if (!ToU32(n, o) || o < 1 || o > 65535) bad("blank, or the shiny odds as 4096 or 1/4096 (1 to 65535)");
             else cfg.shinyOdds = o;
         }
+        else if (key == "esv_watch")
+        {
+            cfg.nEsvWatch = 0;
+            std::string list = lval, tok;
+            for (char &c : list) if (c == ',') c = ' ';
+            size_t i = 0;
+            bool ok = true;
+            while (ok && i < list.size())
+            {
+                while (i < list.size() && list[i] == ' ') i++;
+                size_t j = i;
+                while (j < list.size() && list[j] != ' ') j++;
+                if (j > i)
+                {
+                    uint32_t e = 0;
+                    if (!ToU32(list.substr(i, j - i), e) || e > 4095 || cfg.nEsvWatch >= 8) ok = false;
+                    else cfg.esvWatch[cfg.nEsvWatch++] = (uint16_t)e;
+                }
+                i = j;
+            }
+            if (!ok) { cfg.nEsvWatch = 0; bad("up to 8 TSVs (0-4095), separated by commas"); }
+        }
+        else if (key == "egg_auto")
+        {
+            if (lval == "yes" || lval == "on" || lval == "1") cfg.eggAuto = true;
+            else if (lval == "no" || lval == "off" || lval == "0") cfg.eggAuto = false;
+            else bad("yes or no");
+        }
         else if (key == "stop_after")
         {
             if (!num || v > 100000) bad("0 (off) or a number of resets up to 100000");
@@ -198,7 +232,7 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         else r.warnings.push_back(Line(n) + "unknown key '" + key + "' ignored");
     }
 
-    if (!cfg.hasSpecies) r.errors.push_back("species is missing");
+    if (!cfg.hasSpecies && !cfg.egg) r.errors.push_back("species is missing");
     if (cfg.pressFrames >= cfg.mashInterval)
     {
         if (seenPress) r.errors.push_back("press_frames must be smaller than mash_interval");

@@ -25,6 +25,14 @@ static const uint8_t kPosOfA[24] = {
     1,1,2,3,2,3    // DABC DACB DBAC DBCA DCAB DCBA
 };
 
+// kPosOfB[sv] = stored position of block B.
+static const uint8_t kPosOfB[24] = {
+    1,1,2,3,2,3,
+    0,0,0,0,0,0,
+    2,3,1,1,3,2,
+    2,3,1,1,3,2
+};
+
 inline uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 inline uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 inline void     wr16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
@@ -46,6 +54,7 @@ struct BlockA
     uint16_t tid;
     uint16_t sid;
     uint32_t pid;
+    bool     isEgg = false;   // block B, IV word (0x74) bit 30
 };
 
 // Decrypts a copy of `enc` (at least 0xE8 bytes) and fills `out`.
@@ -67,6 +76,8 @@ inline bool ReadBlockA(const uint8_t *enc, BlockA &out)
     out.tid     = rd16(a + 0x04);   // 0x0C - 0x08
     out.sid     = rd16(a + 0x06);   // 0x0E - 0x08
     out.pid     = rd32(a + 0x10);   // 0x18 - 0x08
+    const uint8_t *b = buf + kDataStart + kPosOfB[sv] * kBlockSize;
+    out.isEgg   = (rd32(b + 0x34) >> 30) & 1;   // 0x74 - 0x40
     return true;
 }
 

@@ -43,13 +43,15 @@ static int SelfTest(void)
         wr16(d + 0x08, want.species); wr16(d + 0x0C, want.tid); wr16(d + 0x0E, want.sid);
         d[0x18] = (uint8_t)want.pid; d[0x19] = (uint8_t)(want.pid >> 8);
         d[0x1A] = (uint8_t)(want.pid >> 16); d[0x1B] = (uint8_t)(want.pid >> 24);
+        bool egg = rng() & 1;                  // IV word at 0x74, bit 30 = egg
+        d[0x77] = (uint8_t)((d[0x77] & ~0x40) | (egg ? 0x40 : 0));
         Encrypt(d);
 
         if (PeekSpecies(d) != want.species) fails++;   // fast peek must agree with full decrypt
 
         BlockA got;
         bool ok = ReadBlockA(d, got);
-        if (!ok || got.species != want.species || got.tid != want.tid || got.sid != want.sid || got.pid != want.pid) fails++;
+        if (!ok || got.species != want.species || got.tid != want.tid || got.sid != want.sid || got.pid != want.pid || got.isEgg != egg) fails++;
 
         d[0x50] ^= 0x01;                       // corrupt one byte: checksum must reject it
         if (ReadBlockA(d, got)) fails++;
@@ -73,7 +75,7 @@ int main(int argc, char **argv)
     BlockA a;
     if (!ReadBlockA(d, a)) { std::printf("checksum mismatch: not an encrypted ek7, or format assumption wrong\n"); return 1; }
     std::printf("species %u  TID %u  SID %u  PID %08X\n", a.species, a.tid, a.sid, a.pid);
-    std::printf("TSV %u  PSV %u  shiny: %s\n", Tsv(a.tid, a.sid), Psv(a.pid),
-                Tsv(a.tid, a.sid) == Psv(a.pid) ? "yes" : "no");
+    std::printf("TSV %u  PSV %u  shiny: %s%s\n", Tsv(a.tid, a.sid), Psv(a.pid),
+                Tsv(a.tid, a.sid) == Psv(a.pid) ? "yes" : "no", a.isEgg ? "  (egg: PSV is its ESV)" : "");
     return 0;
 }

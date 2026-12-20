@@ -20,7 +20,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "2.0.0";
+static const char *kVersion = "3.0.0-dev";
 
 // On-screen message. Anything longer than kLineMax is split at the space nearest its middle
 // and sent as two notifications ("... -" / "- ..."), so it stacks as two lines on the 3DS screen.
@@ -733,8 +733,69 @@ static void ShowStatus(void)
     Say(Utils::Format("%u%% by now, 50%% by %s (1/%u, %s)", (unsigned)pct, Thousands(r + half).c_str(), (unsigned)n, src));
 }
 
+// ---------------------------------------------------------------- egg mode
+// mode = egg: no hunting. L+Down lists the eggs in the party with their ESV (the egg's PSV);
+// an egg hatches shiny for the trainer whose TSV equals its ESV. Your TSV is taken from the
+// eggs themselves (their trainer data is yours), or from tsv in the .ini if set.
+// With egg_auto, a new egg is listed as soon as it joins the party (checked once a second).
+static const u32 kEggPollFrames = 60;
+static u32  g_eggEc[6];          // EC of each party slot at the last check (0 = no egg there)
+static bool g_eggSeeded = false; // first check only records what's there
+static u32  g_eggTick = 0;
+
+static std::string EggLine(u32 slot, const pk7::BlockA &a, u16 tsv)
+{
+    u16 esv = pk7::Psv(a.pid);
+    std::string line = Utils::Format("Slot %u: #%u egg, ESV %04u", (unsigned)slot, (unsigned)a.species, (unsigned)esv);
+    if (esv == tsv) line += " - SHINY for you";
+    for (u32 i = 0; i < g_cfg.nEsvWatch; i++)
+        if (g_cfg.esvWatch[i] == esv && esv != tsv) { line += Utils::Format(" - matches %04u", (unsigned)esv); break; }
+    return line;
+}
+static u16 EggTsv(const pk7::BlockA &a) { return g_cfg.hasTsv ? g_cfg.tsv : pk7::Tsv(a.tid, a.sid); }
+
+static void ShowEggs(void)
+{
+    if (!g_party) { Say("Egg mode needs this game's party address (see README)."); return; }
+    std::string file = Utils::Format("Auto Shiny Hunter %s - party eggs, %s\n", kVersion, NowText().c_str());
+    u32 n = 0;
+    for (u32 slot = 1; slot <= 6; slot++)
+    {
+        pk7::BlockA a; u32 ec = 0;
+        if (ReadRaw(g_party + (slot - 1) * g_stride, a, ec) != Raw::Valid || !a.isEgg) continue;
+        u16 tsv = EggTsv(a);
+        if (!n++) Say(Utils::Format("Eggs (your TSV %04u):", (unsigned)tsv));
+        std::string line = EggLine(slot, a, tsv);
+        Say(line);
+        file += line + "\n";
+    }
+    if (!n) { Say("No eggs in the party."); file += "No eggs in the party.\n"; }
+    File f;
+    if (File::Open(f, g_dir + "/autoshinyhunter_eggs.txt", File::RWC | File::TRUNCATE) == 0) { f.Write(file.c_str(), file.size()); f.Close(); }
+}
+
+// Once a second: list any egg that wasn't in the party at the last check.
+static void EggTick(void)
+{
+    if (!g_cfg.eggAuto || !g_party || ++g_eggTick % kEggPollFrames != 1) return;
+    for (u32 slot = 1; slot <= 6; slot++)
+    {
+        u32 addr = g_party + (slot - 1) * g_stride, ec = 0;
+        if (!Process::Read32(addr, ec)) continue;
+        if (ec == g_eggEc[slot - 1]) continue;
+        pk7::BlockA a; u32 e = 0;
+        bool egg = ReadRaw(addr, a, e) == Raw::Valid && a.isEgg;
+        bool seenElsewhere = false;
+        for (u32 k = 0; k < 6; k++) seenElsewhere |= egg && g_eggEc[k] == e;   // moved, not new
+        g_eggEc[slot - 1] = egg ? e : 0;
+        if (egg && g_eggSeeded && !seenElsewhere) Say("New egg - " + EggLine(slot, a, EggTsv(a)));
+    }
+    g_eggSeeded = true;
+}
+
 static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status)
 {
+    if (toggle && g_cfg.egg && !unlock && !alert && !scan) { ShowEggs(); return; }
     if (status && !toggle) { ShowStatus(); return; }
     if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
     if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
@@ -742,7 +803,7 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status
     {
         if (g_state.active) { Say("Stop the hunt (L+Down) before scanning."); return; }
         if (g_scanning) { g_scanning = false; Say("Scan cancelled."); return; }
-        if (!g_cfg.hasSpecies) { Say(g_cfgError); return; }
+        if (!g_cfg.hasSpecies) { Say(g_cfgOk ? std::string("Set species in autoshinyhunter.ini to scan.") : g_cfgError); return; }
         BeginScan();
         Say(Utils::Format("Scanning for species #%u... (L+Left cancels)", (unsigned)g_cfg.species));
         return;
@@ -855,7 +916,7 @@ static u64  g_lastBatteryMs = 0;
 
 static void BatteryCheck(void)
 {
-    if (!g_state.active && !g_state.found) return;
+    if ((!g_state.active || g_cfg.egg) && !g_state.found) return;
     u64 now = osGetTime();
     if (g_lastBatteryMs && now - g_lastBatteryMs < kBatteryCheckMs) return;
     g_lastBatteryMs = now;
@@ -882,6 +943,7 @@ static void HuntCallback(void)
     if (g_scanning) { ScanStep(); return; }
     BatteryCheck();
 
+    if (g_cfg.egg && !g_state.found) { EggTick(); return; }
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
@@ -955,7 +1017,7 @@ int main(void)
     InstallInputHook();
 
     // A new target species starts a fresh count, but never silently drops a shiny lock.
-    if (g_cfg.hasSpecies && g_state.species != g_cfg.species)
+    if (g_cfg.hasSpecies && !g_cfg.egg && g_state.species != g_cfg.species)
     {
         u32 found = g_state.found, pid = g_state.foundPid;
         std::memset(&g_state, 0, sizeof(g_state));
@@ -965,6 +1027,12 @@ int main(void)
         SaveState();
     }
     if (g_state.found || !g_cfgOk) g_state.active = 0;
+    if (g_state.active && g_cfg.egg)
+    {
+        g_state.active = 0;   // egg mode never hunts; the count, time and lock stay as they are
+        SaveState();
+        warnings.insert(warnings.begin(), "Egg mode: the hunt is paused. Switch mode back and press L+Down to resume.");
+    }
     if (g_state.active && g_cfgOk && (g_cfg.battle != (g_state.watchSlot == kBattleSlot)))
     {
         g_state.active = 0;   // mode changed in the ini mid-hunt: start again with L+Down
@@ -1007,6 +1075,7 @@ int main(void)
     }
     else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
     else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
+    else if (g_cfgOk && g_cfg.egg) Say("Egg mode. L+Down lists the eggs in your party.");
     else if (g_cfgOk)        Say(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
                                                        g_cfg.battle ? "battle" : "gift"));
     else                     Say("Fix autoshinyhunter.ini, then restart the game.");

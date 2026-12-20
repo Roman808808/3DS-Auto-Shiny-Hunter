@@ -44,6 +44,8 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
 1. Set `mode = battle` and `species`. `tsv` is optional: the plugin reads your TSV from the encounter itself.
 2. Save facing the encounter, load the save, and press **L + D-Pad Down**.
 
+**Checking eggs** (`mode = egg`): no hunting. Each egg is listed with its ESV as soon as it joins your party, and **L + D-Pad Down** lists them all again. An egg hatches shiny for the trainer whose TSV equals its ESV, so `- SHINY for you` marks yours. `esv_watch` flags eggs for other TSVs, such as friends you trade with. The list is also saved to `autoshinyhunter_eggs.txt`. A hunt you were running is paused, with its count kept; set `mode` back and press L + D-Pad Down to resume. See `examples/eggs.ini`.
+
 **Wormhole legendaries** only appear once you step onto a spot, and the plugin can't walk: Gen 7 only moves with the Circle Pad, which a plugin can't press. Save one step before the spot and hold the Circle Pad toward it with a rubber band; the plugin does the rest. Take the band off before catching. See `examples/wormhole-legendary.ini`.
 
 It then resets until a shiny appears, showing `Reset N - not shiny` each time. On a shiny it stops all input, shows a **SHINY!** badge and reminds you to save every 30 seconds. Each shiny is logged in `/luma/plugins/completed_hunts_log.txt`.
@@ -71,7 +73,7 @@ In **Omega Ruby and Alpha Sapphire**, the in-game gifts appear to be shiny-locke
 
 | Combo | Action |
 |---|---|
-| L + D-Pad Down | Start / stop the hunt (kill switch) |
+| L + D-Pad Down | Start / stop the hunt (kill switch). Egg mode: list the eggs in your party |
 | L + D-Pad Up | Clear the "shiny found" lock |
 | L + D-Pad Right | Hide / show the SHINY! badge |
 | L + Select | Status: resets, seconds per reset, time hunting, and the odds so far |
@@ -85,8 +87,8 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 
 | Key | Default | Meaning |
 |---|---|---|
-| `species` | required | National Dex number, 1–807 |
-| `mode` | `gift` | `gift` or `battle` |
+| `species` | required | National Dex number, 1–807. `none` is fine in egg mode |
+| `mode` | `gift` | `gift`, `battle`, or `egg` (lists your eggs' ESVs instead of hunting) |
 | `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
 | `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
@@ -97,6 +99,8 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 | `shiny_reminder` | `yes` | `no` turns off the 30-second "save your game" reminder |
 | `shiny_odds` | blank | Odds the L + Select status uses, as `4096` or `1/4096`. Blank uses 1/4096 (gifts never get the Shiny Charm) |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked |
+| `esv_watch` | off | Egg mode: up to 8 more TSVs (0–4095), comma-separated. Eggs that hatch shiny for them are flagged |
+| `egg_auto` | `yes` | Egg mode: `no` only lists eggs when you press L + D-Pad Down |
 
 Advanced, rarely needed:
 
