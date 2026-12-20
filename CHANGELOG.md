@@ -25,6 +25,7 @@
 - README: how to hunt wormhole legendaries (Circle Pad held with a rubber band), a Troubleshooting row for it, and how to confirm a preview address.
 - README: Omega Ruby and Alpha Sapphire in the intro, Status table and install paths (X/Y listed as not supported yet); L+Select and `shiny_odds`; the battery guard; Troubleshooting rows for the input-hook version message and the battery stop.
 - Every example .ini has a commented `shiny_odds` line.
+- README: a note on hunting in Omega Ruby and Alpha Sapphire (battle mode on static legendaries), and Luma3DS in Credits.
 
 ## 1.2.2 (2026-12-09)
 

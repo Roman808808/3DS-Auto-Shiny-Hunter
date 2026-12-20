@@ -65,6 +65,8 @@ Gifts that can be shiny, at 1/4096 per reset (the Shiny Charm doesn't apply). Ea
 
 USUM = Ultra Sun and Ultra Moon, SM = Sun and Moon.
 
+In **Omega Ruby and Alpha Sapphire**, the in-game gifts appear to be shiny-locked, so hunt static legendaries in battle mode (`mode = battle`, `species` set to the legendary). The plugin refuses the ones it knows are shiny-locked there (Kyogre, Groudon, Rayquaza, Deoxys).
+
 ## Controls
 
 | Combo | Action |
@@ -156,6 +158,7 @@ g++ -std=c++17 -O2 -I../Includes test_pk7.cpp -o test_pk7 && ./test_pk7 --selfte
 
 - [CTRPluginFramework](https://gitlab.com/thepixellizeross/ctrpluginframework) by Nanquitas and PabloMK7
 - PK7 format as documented by the PKHeX project
+- [Luma3DS](https://github.com/LumaTeam/Luma3DS): the plugin loader, and the debugger used to find the ORAS input hook
 
 ## License
 
