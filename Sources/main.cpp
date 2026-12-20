@@ -745,7 +745,7 @@ static void NumberSearch(void)
 // lock is on. Nothing is drawn during the hunt. L + D-Pad Right hides or shows it;
 // shiny_badge = no in the ini makes it start hidden.
 static bool g_badgeHidden = false;
-static const Color kGold = Color(255, 210, 0), kInk = Color(18, 18, 38);
+static const Color kGold = Color(255, 210, 0), kInk = Color(18, 18, 38), kWhite = Color(255, 255, 255);
 
 static bool ShinyBadge(const Screen &scr)
 {
@@ -753,6 +753,71 @@ static bool ShinyBadge(const Screen &scr)
     scr.DrawRect(322, 6, 72, 20, kInk, true);
     scr.DrawRect(321, 5, 74, 22, kGold, false);
     scr.DrawSysfont("SHINY!", 334, 8, kGold);
+    return true;
+}
+
+// ---------------------------------------------------------------- chain overlay (chain mode)
+// Chain fishing (Gen 6): each consecutive hook adds two shiny attempts, up to a chain of 20
+// (41 attempts); the Shiny Charm adds two more (Bulbapedia, "Fishing"). The counter is one
+// byte at Game::fishChain, or at chain_address if set. L+Down shows or hides the overlay.
+static const u32 kChainPollFrames = 10;
+static volatile u32 g_chainAddr = 0;      // 0 = no counter known for this game
+static volatile u32 g_chainNow = 0;
+static volatile bool g_overlayOn = false;
+static u32 g_chainBest = 0, g_chainTick = 0;
+
+static u32 FishingOdds(u32 chain)   // 1 in N for the next hook
+{
+    u32 rolls = 1 + 2 * (chain > 20 ? 20 : chain) + (g_cfg.shinyCharm ? 2 : 0);
+    double p = 1.0 - std::pow(4095.0 / 4096.0, (double)rolls);
+    return (u32)(1.0 / p + 0.5);
+}
+
+static void ResolveChain(std::vector<std::string> &warnings)
+{
+    g_chainAddr = 0;
+    if (!g_cfg.chain) return;
+    bool gen6 = g_game && g_game->gen == 6;
+    u8 type = g_cfg.chainType ? g_cfg.chainType : (gen6 ? 1 : 3);   // auto: fishing in Gen 6, SOS in Gen 7
+    if (type != 1) { warnings.push_back("Chain mode: only chain fishing is supported so far (DexNav and SOS are coming)."); return; }
+    if (g_cfg.chainAddress) g_chainAddr = g_cfg.chainAddress;
+    else if (g_game && g_game->fishChain) g_chainAddr = g_game->fishChain;
+    else warnings.push_back(Utils::Format("No chain fishing counter known for %s yet. Find it with L+Left, then set chain_address.",
+                                          g_game ? g_game->name : "this game"));
+}
+
+static u32 ReadChain(void)
+{
+    u8 v = 0;
+    return g_chainAddr && Process::Read8(g_chainAddr, v) ? v : 0;
+}
+
+static void ChainTick(void)
+{
+    if (!g_chainAddr || ++g_chainTick % kChainPollFrames != 1) return;
+    u32 now = ReadChain(), was = g_chainNow;
+    if (now > g_chainBest) g_chainBest = now;
+    if (was > 0 && now == 0) Say(Utils::Format("Chain broken (was %u)", (unsigned)was));
+    g_chainNow = now;
+}
+
+static void ShowChainStatus(void)
+{
+    if (!g_chainAddr) { Say("No chain counter for this game yet (see the launch message)."); return; }
+    u32 c = ReadChain();
+    Say(Utils::Format("Fishing chain %u (best this session %u)", (unsigned)c, (unsigned)(c > g_chainBest ? c : g_chainBest)));
+    Say(Utils::Format("This hook: 1/%u - 20+: 1/%u%s", (unsigned)FishingOdds(c), (unsigned)FishingOdds(20),
+                      g_cfg.shinyCharm ? " (Shiny Charm)" : ""));
+}
+
+static bool ChainOverlay(const Screen &scr)
+{
+    if (!g_cfg.chain || !g_overlayOn || !g_chainAddr || !scr.IsTop) return false;
+    u32 c = g_chainNow;
+    std::string text = Utils::Format("Fishing chain %u - 1/%u", (unsigned)c, (unsigned)FishingOdds(c));
+    scr.DrawRect(4, 4, 8 + 6 * (int)text.size(), 18, kInk, true);
+    scr.DrawRect(3, 3, 10 + 6 * (int)text.size(), 20, kWhite, false);
+    scr.DrawSysfont(text, 8, 5, kWhite);
     return true;
 }
 
@@ -921,8 +986,14 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status
 {
     if (toggle && g_cfg.egg && !unlock && !alert && !scan) { ShowEggs(); return; }
     if (g_cfg.chain && scan && !unlock && !alert) { NumberSearch(); return; }
-    if (g_cfg.chain && toggle && !unlock && !alert) { Say("Chain mode: the overlay isn't built yet."); return; }
-    if (status && !toggle) { ShowStatus(); return; }
+    if (g_cfg.chain && toggle && !unlock && !alert)
+    {
+        if (!g_chainAddr) { Say("No chain counter for this game yet (see the launch message)."); return; }
+        g_overlayOn = !g_overlayOn;
+        Say(g_overlayOn ? "Chain overlay on." : "Chain overlay off.");
+        return;
+    }
+    if (status && !toggle) { if (g_cfg.chain) ShowChainStatus(); else ShowStatus(); return; }
     if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
     if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
     if (scan)
@@ -1071,7 +1142,7 @@ static void HuntCallback(void)
     BatteryCheck();
 
     if (g_cfg.egg && !g_state.found) { EggTick(); return; }
-    if (g_cfg.chain && !g_state.found) { if (g_numScanning) NumScanStep(); return; }   // overlay: in progress
+    if (g_cfg.chain && !g_state.found) { if (g_numScanning) NumScanStep(); ChainTick(); return; }
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
@@ -1143,6 +1214,7 @@ int main(void)
     LoadState();
     LoadTiming();
     InstallInputHook();
+    ResolveChain(warnings);
 
     // A new target species starts a fresh count, but never silently drops a shiny lock.
     if (g_cfg.hasSpecies && !NoHuntMode() && g_state.species != g_cfg.species)
@@ -1185,12 +1257,13 @@ int main(void)
     menu->SynchronizeWithFrame(true);
     menu->Callback(HuntCallback);
     OSD::Run(ShinyBadge);
+    OSD::Run(ChainOverlay);
 
     std::string game = g_game ? g_game->name : ("unknown title " + Hex64(g_titleId));
     Say(Utils::Format("Auto Shiny Hunter %s - %s", kVersion, game.c_str()));
     if (!g_cfgOk) Say(g_cfgError);
     for (size_t i = 0; i < warnings.size() && i < 2; i++) Say(warnings[i]);
-    if (!InputHookProblem().empty()) Say(InputHookProblem());
+    if (!NoHuntMode() && !InputHookProblem().empty()) Say(InputHookProblem());   // egg/chain modes press nothing
     if (g_game && !g_game->verified && !g_cfg.partyAddress && g_party)
         Say(Utils::Format("%s party address is unconfirmed; starting the hunt checks it.", g_game->name));
     if (g_cfgOk && g_cfg.battle && g_game && g_game->battle && !g_game->battleVerified && !g_cfg.battleAddress)
@@ -1205,7 +1278,7 @@ int main(void)
     else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
     else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
     else if (g_cfgOk && g_cfg.egg) Say("Egg mode. L+Down lists the eggs in your party.");
-    else if (g_cfgOk && g_cfg.chain) Say("Chain mode (in progress). L+Left: number search. Overlay not built yet.");
+    else if (g_cfgOk && g_cfg.chain) Say("Chain mode. L+Down: overlay. L+Select: chain status. L+Left: number search.");
     else if (g_cfgOk)        Say(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
                                                        g_cfg.battle ? "battle" : "gift"));
     else                     Say("Fix autoshinyhunter.ini, then restart the game.");

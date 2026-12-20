@@ -99,6 +99,8 @@ static void Boot()
     g_scanning = false; g_badgeHidden = false;
     g_ptmTried = false; g_ptmOk = false; g_batteryLow = false; g_lastBatteryMs = 0;
     g_numScanning = false; g_nNum = 0; g_numRounds = 0; g_numFull = false;
+    g_overlayOn = false; g_chainNow = 0; g_chainBest = 0; g_chainTick = 0; g_chainAddr = 0;
+    sim::osds.clear(); sim::osd = nullptr;
     g_stage = Stage::Run; g_frames = 0; g_nag = 0; g_comboHeld = false; g_lastSeen = Mon::Empty;
     sim::notes.clear(); sim::resetPresses = 0;
     CTRPluginFramework::main();
@@ -685,7 +687,7 @@ int main()
         Check(g_cfgOk && !g_state.active && g_state.resets == kept && g_state.species == 772 && Saw("Chain mode: the hunt is paused"),
               "chain mode pauses the hunt and keeps it");
         Press(TOGGLE);
-        Check(!g_state.active && Saw("the overlay isn't built yet"), "chain mode: L+Down doesn't hunt");
+        Check(!g_state.active && Saw("No chain counter for this game yet"), "chain mode: L+Down doesn't hunt");
     }
 
     std::cout << "number search\n";
@@ -717,6 +719,44 @@ int main()
         WriteIni(ini); Boot(); g_nNum = 0; sim::kbOpened = 0; Press(SCAN); for (int i = 0; i < 20; i++) Frame();
         Check(sim::kbOpened == 0, "gift mode: L+Left is still the species scanner");
         g_scanning = false;
+    }
+
+    std::cout << "chain overlay\n";
+    {
+        CTRPluginFramework::Screen top;
+        Check(FishingOdds(0) == 4096 && FishingOdds(20) == 100 && FishingOdds(35) == 100, "fishing odds: 1/4096 at 0, capped at 1/100 from 20");
+        u8 *cm = sim::Map(0x08D1B000, 0x1000);
+        auto setChain = [&](u8 v) { cm[0x2C4] = v; };
+        sim::titleId = 0x0004000000055D00ull;
+        setChain(12);
+        Wipe(); WriteIni("mode = chain\nchain = fishing\n"); Boot();
+        Check(g_chainAddr == 0x08D1B2C4 && Saw("Chain mode. L+Down: overlay"), "Pokemon X: built-in chain fishing counter");
+        auto overlayText = [&]() { sim::drawn.clear(); bool d = sim::osds.size() > 1 && sim::osds[1](top); return d ? (sim::drawn.empty() ? std::string("?") : sim::drawn.back()) : std::string(); };
+        Frame(); Frame();
+        Check(overlayText().empty(), "overlay starts hidden");
+        Press(TOGGLE); for (int i = 0; i < 12; i++) Frame();
+        Check(Saw("Chain overlay on.") && overlayText() == Utils::Format("Fishing chain 12 - 1/%u", (unsigned)FishingOdds(12)), "L+Down shows the chain and the odds");
+        setChain(15); for (int i = 0; i < 12; i++) Frame();
+        Check(overlayText() == Utils::Format("Fishing chain 15 - 1/%u", (unsigned)FishingOdds(15)), "overlay follows the counter");
+        setChain(0); for (int i = 0; i < 12; i++) Frame();
+        Check(Saw("Chain broken (was 15)") && overlayText() == "Fishing chain 0 - 1/4096", "break reported, overlay back to 1/4096");
+        setChain(7); for (int i = 0; i < 12; i++) Frame();
+        Press(Key::L | Key::Select);
+        Check(Saw("Fishing chain 7 (best this session 15)") && Saw("This hook: 1/") && Saw("20+: 1/100"), "L+Select: chain status with the best this session");
+        Press(TOGGLE);
+        Check(Saw("Chain overlay off.") && overlayText().empty(), "L+Down hides it");
+        WriteIni("mode = chain\nchain = fishing\nshiny_charm = yes\n"); Boot();
+        Check(FishingOdds(20) == 96 && FishingOdds(0) == 1366, "Shiny Charm adds two attempts");
+        WriteIni("mode = chain\nchain_address = 0x08D1B2C0\n"); Boot();
+        Check(g_chainAddr == 0x08D1B2C0, "chain_address overrides the built-in counter");
+        sim::titleId = 0x000400000011C500ull;
+        WriteIni("mode = chain\n"); Boot();
+        Check(g_chainAddr == 0 && Saw("No chain fishing counter known for Alpha Sapphire yet"), "ORAS: no counter yet, says how to find it");
+        Press(TOGGLE);
+        Check(Saw("No chain counter for this game yet"), "L+Down without a counter");
+        sim::titleId = 0x00040000001B5000ull;
+        WriteIni("mode = chain\n"); Boot();
+        Check(Saw("only chain fishing is supported so far"), "Gen 7 (SOS): not supported yet, says so");
     }
 
     std::cout << "ORAS input hook\n";

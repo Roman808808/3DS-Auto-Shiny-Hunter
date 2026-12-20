@@ -8,9 +8,9 @@ Working notes for `mode = chain`. Edit freely; this file is the plan, not user d
 |---|---|
 | `.ini` settings (`mode = chain`, `chain`, `shiny_charm`, `chain_address`) | Parsed and tested |
 | Pausing a running hunt in chain mode | Done (same as egg mode) |
-| Number search (L+Left) | Built and tested in the simulator; needs a run on the console |
-| Overlay (L+Down) and chain status (L+Select) | Not built |
-| Built-in counter addresses | None yet: find them with the number search |
+| Number search (L+Left) | Built; used on X to find the chain fishing counter |
+| Overlay (L+Down) and chain status (L+Select) | Built for chain fishing; needs a run on the console |
+| Built-in counter addresses | X: chain fishing at 0x08D1B2C4 (1 byte), Y assumed the same. ORAS, DexNav and SOS: not found yet |
 
 ## Settings
 
@@ -43,9 +43,9 @@ species     = 41       ; DexNav only (search level is per species)
 
 Values up to 255 are searched as 1 byte, larger ones as 2 bytes. It covers the game's own data (0x00100000-0x06000000) plus the species scanner's ranges, and skips the plugin's memory. Up to 32,768 matches are kept; if the first search fills that, start with a bigger chain value. Cancelling the keyboard clears the matches; L+Left during a first search cancels it. Writes the matches to `autoshinyhunter_numbers.txt` (up to 500 listed).
 
-## Odds (confirm on Bulbapedia before building)
+## Odds
 
-- Chain fishing (Gen 6): +2 rolls per consecutive hook, up to a chain of 20.
+- Chain fishing (Gen 6), confirmed on Bulbapedia ("Fishing"): attempts = 1 + 2 x chain, capped at 41 from a chain of 20 (about 1/100); the Shiny Charm adds 2. Built in.
 - SOS (Gen 7): extra rolls in steps as the chain grows (USUM and SM differ).
 - DexNav (ORAS): depends on search level and chain; most complex.
 - Shiny Charm: +2 rolls in all three.

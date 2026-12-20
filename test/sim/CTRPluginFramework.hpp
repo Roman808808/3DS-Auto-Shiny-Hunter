@@ -36,7 +36,9 @@ inline int hookResult = 0; inline u32 hookTarget = 0, hookFlags = 0;
 inline std::string root = "/tmp/shsim";
 inline u64 titleId = 0x00040000001B5000ull;
 inline void (*callback)(void) = nullptr;
-inline std::function<bool(const CTRPluginFramework::Screen &)> osd;
+inline std::function<bool(const CTRPluginFramework::Screen &)> osd;       // the first OSD callback (the badge)
+inline std::vector<std::function<bool(const CTRPluginFramework::Screen &)>> osds;   // all of them, in order
+inline std::vector<std::string> drawn;                                     // text drawn by DrawSysfont
 inline std::string Path(const std::string &p) { std::string s = p; for (char &c : s) if (c == '/') c = '_'; return root + "/" + s; }
 }
 
@@ -90,10 +92,10 @@ struct Process {
     static u64 GetTitleID() { return sim::titleId; }
 };
 struct Color { u8 r,g,b,a; Color(u8 r_, u8 g_, u8 b_, u8 a_=255):r(r_),g(g_),b(b_),a(a_){} };
-struct Screen { bool IsTop = true; void DrawRect(int,int,int,int,const Color&,bool=true) const {} int DrawSysfont(const std::string&,int,int,const Color&) const {return 0;} };
+struct Screen { bool IsTop = true; void DrawRect(int,int,int,int,const Color&,bool=true) const {} int DrawSysfont(const std::string &t,int,int,const Color&) const { sim::drawn.push_back(t); return 0; } };
 struct OSD {
     static int Notify(const std::string &s) { sim::notes.push_back(s); return 0; }
-    static void Run(bool (*f)(const Screen &)) { sim::osd = f; }
+    static void Run(bool (*f)(const Screen &)) { if (sim::osds.empty()) sim::osd = f; sim::osds.push_back(f); }
 };
 struct Utils { static std::string Format(const char *f, ...) { char b[512]; va_list a; va_start(a,f); vsnprintf(b,512,f,a); va_end(a); return b; } };
 struct File {
