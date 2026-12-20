@@ -733,6 +733,9 @@ static void ShowStatus(void)
     Say(Utils::Format("%u%% by now, 50%% by %s (1/%u, %s)", (unsigned)pct, Thousands(r + half).c_str(), (unsigned)n, src));
 }
 
+// Egg and chain modes never run the hunt.
+static bool NoHuntMode(void) { return g_cfg.egg || g_cfg.chain; }
+
 // ---------------------------------------------------------------- egg mode
 // mode = egg: no hunting. L+Down lists the eggs in the party with their ESV (the egg's PSV);
 // an egg hatches shiny for the trainer whose TSV equals its ESV. Your TSV is taken from the
@@ -796,6 +799,11 @@ static void EggTick(void)
 static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status)
 {
     if (toggle && g_cfg.egg && !unlock && !alert && !scan) { ShowEggs(); return; }
+    if (g_cfg.chain && (toggle || scan) && !unlock && !alert)
+    {
+        Say(scan ? "Chain mode: the number search isn't built yet." : "Chain mode: the overlay isn't built yet.");
+        return;
+    }
     if (status && !toggle) { ShowStatus(); return; }
     if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
     if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
@@ -917,7 +925,7 @@ static u64  g_lastBatteryMs = 0;
 
 static void BatteryCheck(void)
 {
-    if ((!g_state.active || g_cfg.egg) && !g_state.found) return;
+    if ((!g_state.active || NoHuntMode()) && !g_state.found) return;
     u64 now = osGetTime();
     if (g_lastBatteryMs && now - g_lastBatteryMs < kBatteryCheckMs) return;
     g_lastBatteryMs = now;
@@ -945,6 +953,7 @@ static void HuntCallback(void)
     BatteryCheck();
 
     if (g_cfg.egg && !g_state.found) { EggTick(); return; }
+    if (g_cfg.chain && !g_state.found) return;   // overlay and number search: 3.0.0, in progress
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
@@ -1018,7 +1027,7 @@ int main(void)
     InstallInputHook();
 
     // A new target species starts a fresh count, but never silently drops a shiny lock.
-    if (g_cfg.hasSpecies && !g_cfg.egg && g_state.species != g_cfg.species)
+    if (g_cfg.hasSpecies && !NoHuntMode() && g_state.species != g_cfg.species)
     {
         u32 found = g_state.found, pid = g_state.foundPid;
         std::memset(&g_state, 0, sizeof(g_state));
@@ -1028,11 +1037,12 @@ int main(void)
         SaveState();
     }
     if (g_state.found || !g_cfgOk) g_state.active = 0;
-    if (g_state.active && g_cfg.egg)
+    if (g_state.active && NoHuntMode())
     {
-        g_state.active = 0;   // egg mode never hunts; the count, time and lock stay as they are
+        g_state.active = 0;   // egg and chain modes never hunt; the count, time and lock stay as they are
         SaveState();
-        warnings.insert(warnings.begin(), "Egg mode: the hunt is paused. Switch mode back and press L+Down to resume.");
+        warnings.insert(warnings.begin(), Utils::Format("%s mode: the hunt is paused. Switch mode back and press L+Down to resume.",
+                                                        g_cfg.egg ? "Egg" : "Chain"));
     }
     if (g_state.active && g_cfgOk && (g_cfg.battle != (g_state.watchSlot == kBattleSlot)))
     {
@@ -1077,6 +1087,7 @@ int main(void)
     else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
     else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
     else if (g_cfgOk && g_cfg.egg) Say("Egg mode. L+Down lists the eggs in your party.");
+    else if (g_cfgOk && g_cfg.chain) Say("Chain mode (in progress): settings loaded, overlay not built yet.");
     else if (g_cfgOk)        Say(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
                                                        g_cfg.battle ? "battle" : "gift"));
     else                     Say("Fix autoshinyhunter.ini, then restart the game.");

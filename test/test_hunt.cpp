@@ -665,6 +665,25 @@ int main()
         Check(g_cfgOk && g_state.species == 772 && g_state.resets == kept, "egg mode with another species leaves the hunt's count alone");
     }
 
+    std::cout << "chain mode settings\n";
+    {
+        hunt::Config c;
+        Check(hunt::ParseConfig("mode = chain\nchain = fishing\nshiny_charm = yes\n", c).Ok() && c.chain && c.chainType == 1 && c.shinyCharm,
+              "chain mode: fishing with the Charm");
+        Check(hunt::ParseConfig("mode = chain\n", c).Ok() && c.chainType == 0 && !c.shinyCharm, "chain mode: auto by default, no species needed");
+        Check(!hunt::ParseConfig("mode = chain\nchain = dexnav\n", c).Ok() && hunt::ParseConfig("mode = chain\nchain = dexnav\nspecies = 41\n", c).Ok(),
+              "chain = dexnav needs species");
+        Check(!hunt::ParseConfig("mode = chain\nchain = surfing\n", c).Ok() && !hunt::ParseConfig("mode = chain\nchain_address = 0x123\n", c).Ok(),
+              "bad chain type and address rejected");
+        Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
+        u32 kept = g_state.resets;
+        WriteIni("mode = chain\nchain = sos\n"); Boot();
+        Check(g_cfgOk && !g_state.active && g_state.resets == kept && g_state.species == 772 && Saw("Chain mode: the hunt is paused"),
+              "chain mode pauses the hunt and keeps it");
+        Press(TOGGLE);
+        Check(!g_state.active && Saw("the overlay isn't built yet"), "chain mode: L+Down doesn't hunt");
+    }
+
     std::cout << "ORAS input hook\n";
     {
         const u32 code[10] = { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,

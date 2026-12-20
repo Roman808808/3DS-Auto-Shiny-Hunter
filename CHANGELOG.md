@@ -7,11 +7,14 @@
 - `esv_watch`: up to 8 other TSVs; eggs that hatch shiny for them are flagged (for trading).
 - Egg mode pauses a running hunt without touching its reset count, time or shiny lock.
 
+- Chain mode, in progress (`mode = chain`): its settings are in place (`chain = auto/fishing/dexnav/sos`, `shiny_charm`, `chain_address`) and it pauses a running hunt like egg mode. The number search and the overlay aren't built yet; the plan is in `docs/chain-mode.md`.
+
 ### Changed (plugin)
 - `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; gift and battle modes still require it.
 
 ### Added
-- `examples/eggs.ini`.
+- `examples/eggs.ini`, plus `examples/chain-fishing.ini` and `examples/sos.ini` for chain mode (in progress).
+- `docs/chain-mode.md`: the chain mode plan (settings, controls, number search, odds to confirm).
 
 ## 2.0.0 (2026-12-19)
 

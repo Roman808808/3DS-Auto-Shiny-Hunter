@@ -30,6 +30,11 @@ struct Config
     uint16_t esvWatch[8] = {};        // esv_watch: other TSVs to flag eggs for (friends, trades)
     uint8_t  nEsvWatch = 0;
     bool     eggAuto = true;          // egg_auto: list a new egg as soon as it joins the party
+    // mode = chain (3.0.0, in progress): overlay for chain fishing (Gen 6), DexNav (ORAS), SOS (Gen 7)
+    bool     chain = false;
+    uint8_t  chainType = 0;           // chain: 0 auto, 1 fishing, 2 dexnav, 3 sos
+    bool     shinyCharm = false;      // shiny_charm: add the Charm's rolls to the odds shown
+    uint32_t chainAddress = 0;        // chain_address: the game's chain counter, for versions without one built in
     uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
@@ -127,10 +132,12 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         }
         else if (key == "mode")
         {
-            if (lval == "battle") { cfg.battle = true; cfg.egg = false; }
-            else if (lval == "gift") { cfg.battle = false; cfg.egg = false; }
-            else if (lval == "egg") { cfg.battle = false; cfg.egg = true; }
-            else bad("gift, battle or egg");
+            cfg.battle = cfg.egg = cfg.chain = false;
+            if (lval == "battle") cfg.battle = true;
+            else if (lval == "gift") {}
+            else if (lval == "egg") cfg.egg = true;
+            else if (lval == "chain") cfg.chain = true;
+            else bad("gift, battle, egg or chain");
         }
         else if (key == "battle_address")
         {
@@ -220,6 +227,23 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
             }
             if (!ok) { cfg.nEsvWatch = 0; bad("up to 8 TSVs (0-4095), separated by commas"); }
         }
+        else if (key == "chain")
+        {
+            if (lval == "auto") cfg.chainType = 0;
+            else if (lval == "fishing") cfg.chainType = 1;
+            else if (lval == "dexnav") cfg.chainType = 2;
+            else if (lval == "sos") cfg.chainType = 3;
+            else bad("auto, fishing, dexnav or sos");
+        }
+        else if (key == "shiny_charm")
+        {
+            if (!ToBool(lval, cfg.shinyCharm)) bad("yes or no");
+        }
+        else if (key == "chain_address")
+        {
+            if (!num || (v != 0 && (v < 0x00100000 || (v & 1)))) bad("0 or a 2-byte-aligned hex address");
+            else cfg.chainAddress = v;
+        }
         else if (key == "egg_auto")
         {
             if (lval == "yes" || lval == "on" || lval == "1") cfg.eggAuto = true;
@@ -236,6 +260,7 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
 
     if (cfg.egg) { cfg.species = 0; cfg.hasSpecies = false; }   // egg mode never uses species
     else if (!speciesError.empty()) r.errors.push_back(speciesError);
+    else if (cfg.chain) { if (cfg.chainType == 2 && !cfg.hasSpecies) r.errors.push_back("chain = dexnav needs species"); }
     else if (!cfg.hasSpecies) r.errors.push_back("species is missing");
     if (cfg.pressFrames >= cfg.mashInterval)
     {

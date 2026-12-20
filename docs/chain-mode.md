@@ -1,0 +1,59 @@
+# Chain mode (3.0.0, in progress)
+
+Working notes for `mode = chain`. Edit freely; this file is the plan, not user documentation.
+
+## Status
+
+| Part | State |
+|---|---|
+| `.ini` settings (`mode = chain`, `chain`, `shiny_charm`, `chain_address`) | Parsed and tested |
+| Pausing a running hunt in chain mode | Done (same as egg mode) |
+| Number search (L+Left) | Not built |
+| Overlay (L+Down) and chain status (L+Select) | Not built |
+| Built-in counter addresses | None yet: find them with the number search |
+
+## Settings
+
+```
+mode        = chain
+chain       = auto     ; auto, fishing, dexnav or sos
+shiny_charm = no       ; adds the Charm's rolls to the odds shown
+species     = 41       ; DexNav only (search level is per species)
+; chain_address = 0x00000000   ; for versions without a built-in counter address
+```
+
+- `chain = auto`: SOS in Sun/Moon and USUM; in ORAS whichever chain is running (fishing or DexNav).
+- `species` is only read for DexNav; `chain = dexnav` without it is an error.
+- `shiny_charm` only changes the odds shown. The hunter keeps using `shiny_odds`.
+
+## Controls
+
+| Combo | Action |
+|---|---|
+| L+Down | Show / hide the overlay, e.g. `Fishing chain 12 - 1/171` |
+| L+Select | Chain, best chain this session, odds; search level for DexNav |
+| L+Left | Number search: type the chain value on CTRPF's keyboard; the first search covers all memory, each later one narrows the matches |
+
+## Number search
+
+1. Start a chain and note its value (for example 3 hooks).
+2. L+Left, type 3: every address holding 3 is kept (u8 and u16 both checked).
+3. Raise or break the chain, L+Left again with the new value: only addresses that changed to it stay.
+4. Repeat until one or two remain, then confirm with `chain_address` and report it so it can be built in.
+
+Same memory ranges as the species scanner. Writes the matches to `autoshinyhunter_numbers.txt`.
+
+## Odds (confirm on Bulbapedia before building)
+
+- Chain fishing (Gen 6): +2 rolls per consecutive hook, up to a chain of 20.
+- SOS (Gen 7): extra rolls in steps as the chain grows (USUM and SM differ).
+- DexNav (ORAS): depends on search level and chain; most complex.
+- Shiny Charm: +2 rolls in all three.
+
+Odds shown = 1 - (4095/4096)^rolls, written as 1/N.
+
+## Open questions
+
+- Do the counters stay at one address, or move between areas/battles? (SOS likely lives in battle memory.)
+- Are they stored as u8, u16 or u32?
+- X/Y: needs its own addresses once X/Y support lands.
