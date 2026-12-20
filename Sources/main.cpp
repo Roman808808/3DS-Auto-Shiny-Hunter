@@ -815,8 +815,9 @@ static bool ChainOverlay(const Screen &scr)
     if (!g_cfg.chain || !g_overlayOn || !g_chainAddr || !scr.IsTop) return false;
     u32 c = g_chainNow;
     std::string text = Utils::Format("Fishing chain %u - 1/%u", (unsigned)c, (unsigned)FishingOdds(c));
-    scr.DrawRect(4, 4, 8 + 6 * (int)text.size(), 18, kInk, true);
-    scr.DrawRect(3, 3, 10 + 6 * (int)text.size(), 20, kWhite, false);
+    int w = 12 + 8 * (int)text.size();   // the system font is wider than 6 px a character
+    scr.DrawRect(4, 4, w, 18, kInk, true);
+    scr.DrawRect(3, 3, w + 2, 20, kWhite, false);
     scr.DrawSysfont(text, 8, 5, kWhite);
     return true;
 }
