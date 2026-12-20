@@ -94,7 +94,6 @@ static void Boot()
     g_game = nullptr; g_party = g_stride = 0;
     g_timing = { kTimingMagic, 0, 0, 0 };
     g_scanning = false; g_badgeHidden = false;
-    g_inScanning = false; g_inComboHeld = false; g_nIn = 0; g_inFull = false;
     g_ptmTried = false; g_ptmOk = false; g_batteryLow = false; g_lastBatteryMs = 0;
     g_stage = Stage::Run; g_frames = 0; g_nag = 0; g_comboHeld = false; g_lastSeen = Mon::Empty;
     sim::notes.clear(); sim::resetPresses = 0;
@@ -199,6 +198,8 @@ static bool RunUntilReset(u32 limit, std::function<void(u32)> onFrame = nullptr)
     }
     return false;
 }
+
+extern "C" void ash_InputHookCb(void) {}
 
 int main()
 {
@@ -620,40 +621,43 @@ int main()
     Check(Saw("Scan done: 4 hit(s)") && Saw("08102F18  PID"), "result messages");
     Check(g_scanDone == ScanTotal(), "progress reaches exactly 100%");
 
-    std::cout << "input scan and input_address\n";
+    std::cout << "ORAS input hook\n";
     {
-        const u32 LRY = Key::L | Key::R | Key::Y, LRX = Key::L | Key::R | Key::X;
-        u8 *in = sim::Map(0x08300000, 0x1000);
-        auto put16 = [&](u32 a, u16 v) { std::memcpy(in + (a - 0x08300000), &v, 2); };
-        auto has = [&](u32 a) { for (u32 i = 0; i < g_nIn; i++) if (g_inHit[i] == a) return true; return false; };
-        Wipe(); WriteIni(ini); FreshParty(5); Boot();
-        put16(0x08300012, (u16)LRY);            // the game's held-buttons value (2-byte aligned, not 4)
-        put16(0x08300100, (u16)LRY);            // a decoy that won't follow the second combo
-        put16(0x08300200, (u16)(LRY | 0x8000)); // extra high bits: not a button value
-        Frame(LRY);
-        u32 frames = 0;
-        while (g_inScanning && frames < 200) { Frame(LRY); frames++; }
-        Check(!g_inScanning && has(0x08300012) && has(0x08300100) && !has(0x08300200) && Saw("Input scan 1 done"),
-              "pass 1 finds every value equal to L+R+Y");
-        put16(0x08300012, (u16)LRX);
-        Frame(0); Press(LRX);
-        std::string t = ReadFile(g_inputPath);
-        Check(g_nIn >= 1 && has(0x08300012) && !has(0x08300100) && t.find("08300012:") != std::string::npos
-              && t.find("08300100:") == std::string::npos && Saw("input 08300012"), "pass 2 keeps only the one that followed L+R+X");
-        Wipe(); WriteIni(ini); FreshParty(5); Boot();
-        Frame(LRY); Frame(0);
-        Check(!g_inScanning && Saw("Input scan cancelled"), "letting go during pass 1 cancels it");
-        Press(LRX);
-        Check(Saw("hold L+R+Y first"), "pass 2 needs pass 1");
-        hunt::Config c; auto pr = hunt::ParseConfig("species = 1\ninput_address = 0x123\n", c);
-        Check(!pr.Ok(), "input_address below the game's memory rejected");
-        put16(0x08300012, 0);
-        Wipe(); WriteIni(ini + "input_address = 0x08300012\n"); FreshParty(5); Boot(); Press(TOGGLE);
-        sim::writes16 = 0;
-        Frame(); Frame();
-        u16 v = 0; std::memcpy(&v, in + 0x12, 2);
-        Check(g_state.active && sim::writes16 > 0 && v == Key::A, "presses are also written to input_address");
+        const u32 code[10] = { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
+                               0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 };
+        u8 *text = sim::Map(0x00202000, 0x1000, 1);
+        std::memcpy(text + 0xBEC, code, sizeof code);
+        sim::titleId = 0x000400000011C500ull;
+        Wipe(); WriteIni("species = 380\nmode = battle\n"); Boot();
+        Check(g_inputHook == InputHook::On && sim::hookTarget == 0x00202BEC
+              && sim::hookFlags == (USE_LR_TO_RETURN | EXECUTE_OI_AFTER_CB) && !Saw("Input hook"), "Alpha Sapphire: hook placed at 0x202BEC");
+        g_padInject = Key::A; u32 held = Key::L; ash_OrPad(&held);
+        Check(held == (Key::L | Key::A), "hook adds the plugin's buttons to the game's held buttons");
+        g_state.active = 1; g_stage = Stage::Reset; g_frames = 0;
+        bool sawReset = false;
+        for (int i = 0; i < 400 && !sawReset; i++) { Frame(); sawReset = g_padInject == (Key::L | Key::R | Key::Start); }
+        Check(sawReset, "reset combo goes through the hook");
+        Frame(TOGGLE); Frame();
+        u32 inj = g_padInject;
+        g_state.active = 0; Frame();
+        Check(g_padInject == 0, "nothing held when the plugin isn't pressing");
+        (void)inj;
+        text[0xBF0] ^= 1;   // a different game version
+        Wipe(); WriteIni("species = 380\nmode = battle\n"); FreshParty(5); Boot();
+        Check(g_inputHook == InputHook::Mismatch && Saw("Input hook doesn't match this version of Alpha Sapphire (needs v1.4)"), "other version: no hook, told why");
         Press(TOGGLE);
+        Check(!g_state.active && Saw("Hunting is off"), "other version: hunt refused");
+        text[0xBF0] ^= 1;
+        sim::hookResult = 2;
+        Wipe(); WriteIni("species = 380\nmode = battle\n"); Boot();
+        Check(g_inputHook == InputHook::Failed && Saw("Input hook failed to start"), "hook that won't enable: reported");
+        sim::hookResult = 0;
+        sim::titleId = 0x000400000011C400ull;
+        Wipe(); WriteIni("species = 380\nmode = battle\n"); Boot();
+        Check(g_inputHook == InputHook::Unknown && Saw("can't press buttons in Omega Ruby yet"), "Omega Ruby: no hook known yet");
+        sim::titleId = 0x00040000001B5000ull;
+        Wipe(); WriteIni(ini); Boot();
+        Check(g_inputHook == InputHook::NotNeeded && !Saw("Input hook") && !Saw("press buttons"), "Gen 7: no hook needed");
     }
 
     std::cout << (g_fail ? "FAILED: " : "ALL PASSED") << (g_fail ? std::to_string(g_fail) : "") << "\n";

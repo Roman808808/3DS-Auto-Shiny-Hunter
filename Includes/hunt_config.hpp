@@ -30,8 +30,6 @@ struct Config
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
     uint32_t shinyOdds = 0;           // 1 in N, for the status combo only; 0 = default for the mode
-    uint32_t inputAddress = 0;        // optional: the game's own held-buttons value (u16), for games that
-                                      // ignore CTRPF's injected presses; found with the input scan
 };
 
 struct ParseResult
@@ -130,11 +128,6 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         {
             if (!num || (v != 0 && (v < 0x08000000 || (v & 3)))) bad("0 or a 4-byte-aligned hex address");
             else cfg.battleAddress = v;
-        }
-        else if (key == "input_address")
-        {
-            if (!num || (v != 0 && (v < 0x00100000 || (v & 1)))) bad("0 or a 2-byte-aligned hex address");
-            else cfg.inputAddress = v;
         }
         else if (key == "slot")
         {

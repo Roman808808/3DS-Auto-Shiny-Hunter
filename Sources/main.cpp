@@ -70,7 +70,7 @@ static const hunt::Game *g_game = nullptr;
 static u64               g_titleId = 0;
 static u32               g_party = 0, g_stride = 0;
 static u32               g_battle[hunt::kMaxBattleCopies], g_nBattle = 0;   // battle copies to watch
-static std::string       g_dir, g_statePath, g_timingPath, g_scanPath, g_inputPath;
+static std::string       g_dir, g_statePath, g_timingPath, g_scanPath;
 
 static std::string Hex64(u64 v) { return Utils::Format("%08X%08X", (unsigned)(v >> 32), (unsigned)(v & 0xFFFFFFFF)); }
 
@@ -339,6 +339,74 @@ static bool IsShiny(const pk7::BlockA &a) { return pk7::Psv(a.pid) == pk7::Tsv(a
 // Checks run when the hunt is switched on. Returns an error, or "" with watchSlot chosen.
 // Empty party slots can still hold the old data of a Pokemon that left the party, so a
 // slot set in the ini is trusted even if it reads as occupied (with a note).
+// ---------------------------------------------------------------- input hook (ORAS)
+// Omega Ruby and Alpha Sapphire ignore CTRPF's injected presses. Their button routine reads
+// the held buttons from a record at r4, then works out "pressed" and "released" itself from
+// last frame's held buttons. A hook on that first load adds the plugin's buttons to the record,
+// so the game sees them as real presses. Found with Luma's debugger on Alpha Sapphire.
+// The hook is only placed if the code there matches these bytes exactly; any other version
+// of the game is left alone.
+static const u32 kButtonBits = 0x0FFF;
+struct InputHookSite { u64 titleId; u32 addr; u32 code[10]; };
+static const InputHookSite kInputHooks[] = {
+    { 0x000400000011C500ull, 0x00202BEC,   // Alpha Sapphire v1.4: ldr r0, [r4] ... str r0, [r4, #8]
+      { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
+        0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 } },
+};
+enum class InputHook { NotNeeded, Unknown, Mismatch, Failed, On };
+static InputHook    g_inputHook = InputHook::NotNeeded;
+static Hook         g_hook;
+static volatile u32 g_padInject = 0;   // buttons the plugin holds this frame
+
+extern "C" void ash_OrPad(u32 *held) { *held |= g_padInject; }
+extern "C" void ash_InputHookCb(void);
+#if defined(__arm__)
+// Called by the hook with the game's registers intact; r4 points at the button record.
+// The original "ldr r0, [r4]" runs after this returns (EXECUTE_OI_AFTER_CB).
+asm(R"(
+    .pushsection .text.ash_InputHookCb, "ax", %progbits
+    .global ash_InputHookCb
+    .type   ash_InputHookCb, %function
+    .arm
+    .align 2
+ash_InputHookCb:
+    push    {r0-r3, r12, lr}
+    mov     r0, r4
+    ldr     r12, =ash_OrPad
+    blx     r12
+    pop     {r0-r3, r12, lr}
+    bx      lr
+    .ltorg
+    .popsection
+)");
+#endif
+
+static void InstallInputHook(void)
+{
+    if (!g_game || g_game->gen != 6) { g_inputHook = InputHook::NotNeeded; return; }
+    const InputHookSite *site = nullptr;
+    for (const InputHookSite &h : kInputHooks) if (h.titleId == g_titleId) site = &h;
+    if (!site) { g_inputHook = InputHook::Unknown; return; }
+    for (u32 i = 0; i < 10; i++)
+    {
+        u32 w = 0;
+        if (!Process::Read32(site->addr + i * 4, w) || w != site->code[i]) { g_inputHook = InputHook::Mismatch; return; }
+    }
+    g_hook.Initialize(site->addr, (u32)(uintptr_t)ash_InputHookCb).SetFlags(USE_LR_TO_RETURN | EXECUTE_OI_AFTER_CB);
+    g_inputHook = g_hook.Enable() == HookResult::Success ? InputHook::On : InputHook::Failed;
+}
+static std::string InputHookProblem(void)
+{
+    const char *name = g_game ? g_game->name : "this game";
+    switch (g_inputHook)
+    {
+    case InputHook::Unknown:  return Utils::Format("The plugin can't press buttons in %s yet. Hunting is off.", name);
+    case InputHook::Mismatch: return Utils::Format("Input hook doesn't match this version of %s (needs v1.4). Hunting is off.", name);
+    case InputHook::Failed:   return Utils::Format("Input hook failed to start in %s. Hunting is off.", name);
+    default:                  return "";
+    }
+}
+
 static std::string BattleStartChecks(void)
 {
     if (g_game && g_game->ubLocked && hunt::IsSunMoonUltraBeast(g_cfg.species) && !g_cfg.ignoreShinyLock)
@@ -372,6 +440,8 @@ static std::string StartChecks(std::string &note)
     if (locked && !g_cfg.ignoreShinyLock)
         return Utils::Format("%s (#%u) is shiny-locked in %s. Hunt refused.", locked, (unsigned)g_cfg.species,
                              g_game ? g_game->name : "Gen 7");
+    std::string noInput = InputHookProblem();
+    if (!noInput.empty()) return noInput;
     if (g_cfg.battle) return BattleStartChecks();
     if (!g_party)
         return Utils::Format("No party address known for %s. Set party_address (see README).",
@@ -538,129 +608,12 @@ static void ScanStep(void)
     if (g_scanRange >= kScanRangeCount) FinishScan();
 }
 
-// ---------------------------------------------------------------- input scan
-// For games that ignore CTRPF's injected presses (Omega Ruby / Alpha Sapphire): find the game's
-// own held-buttons value so the plugin can write presses there (input_address).
-// Pass 1: hold L+R+Y until it says done. Every 2-byte value equal to L+R+Y becomes a candidate.
-// Pass 2: press L+R+X. Candidates that now read L+R+X are kept and saved with the memory around them.
-static const ScanRange kInputRanges[] = { { 0x00100000, 0x08000000 }, { 0x08000000, 0x10000000 }, { 0x30000000, 0x40000000 } };
-static const u32 kInputRangeCount = sizeof(kInputRanges) / sizeof(kInputRanges[0]);
-static const u32 kInputBytesPerFrame = 0x80000, kMaxInputHits = 4096, kButtonBits = 0x0FFF;
-static const u32 kInputMask1 = Key::L | Key::R | Key::Y, kInputMask2 = Key::L | Key::R | Key::X;
-static bool g_inScanning = false, g_inComboHeld = false, g_inFull = false;
-static u32  g_inRange = 0, g_inAt = 0, g_nIn = 0;
-static u32  g_inHit[kMaxInputHits];
-
-static bool HeldMatches(u16 v, u32 mask) { return (v & 0xF000) == 0 && (v & kButtonBits) == mask; }
-
-static void InputScanSpan(u32 from, u32 to)
-{
-    for (u32 a = from; a + 2 <= to; a += 2)
-    {
-        if (!HeldMatches(*reinterpret_cast<const u16 *>(a), kInputMask1)) continue;
-        if (g_nIn < kMaxInputHits) g_inHit[g_nIn++] = a;
-        else g_inFull = true;
-    }
-}
-
-static void InputScanStep(u32 held)
-{
-    if (held != kInputMask1)
-    {
-        g_inScanning = false; g_nIn = 0; g_inComboHeld = false;
-        Say("Input scan cancelled: keep holding L+R+Y until it says done.");
-        return;
-    }
-    u32 bytes = 0, queries = 0;
-    while (g_inRange < kInputRangeCount && bytes < kInputBytesPerFrame && queries < kScanQueriesPerFrame)
-    {
-        u32 rangeEnd = kInputRanges[g_inRange].end, next;
-        MemInfo mi;
-        PageInfo pi;
-        queries++;
-        if (R_FAILED(svcQueryMemory(&mi, &pi, g_inAt))) next = g_inAt + 0x1000;
-        else
-        {
-            u64 blockEnd64 = (u64)mi.base_addr + mi.size;
-            u32 blockEnd = blockEnd64 > rangeEnd ? rangeEnd : (u32)blockEnd64;
-            if (blockEnd <= g_inAt) blockEnd = g_inAt + 0x1000;
-            if (!Readable(mi)) next = blockEnd;
-            else
-            {
-                u32 room = kInputBytesPerFrame - bytes;
-                next = (blockEnd - g_inAt > room) ? g_inAt + room : blockEnd;
-                InputScanSpan(g_inAt, next);
-                bytes += next - g_inAt;
-            }
-        }
-        if (next > rangeEnd) next = rangeEnd;
-        g_inAt = next;
-        if (g_inAt >= rangeEnd && ++g_inRange < kInputRangeCount) g_inAt = kInputRanges[g_inRange].start;
-    }
-    if (g_inRange < kInputRangeCount) return;
-    g_inScanning = false;
-    if (!g_nIn) { Say("Input scan: no value matched L+R+Y. The game may store buttons differently."); return; }
-    Say(Utils::Format("Input scan 1 done: %u candidate(s)%s. Now press L+R+X.", (unsigned)g_nIn, g_inFull ? " (list full)" : ""));
-}
-
-// Pass 2 (and any later press of L+R+X): keep only candidates that now read L+R+X.
-static void InputFilter(void)
-{
-    u32 kept = 0;
-    for (u32 i = 0; i < g_nIn; i++)
-    {
-        u16 v = 0;
-        if (Process::Read16(g_inHit[i], v) && HeldMatches(v, kInputMask2)) g_inHit[kept++] = g_inHit[i];
-    }
-    g_nIn = kept;
-    std::string text = Utils::Format("Auto Shiny Hunter %s input scan: %u address(es) followed L+R+Y then L+R+X.\n"
-                                     "Try one as input_address in autoshinyhunter.ini. Memory around each (32-bit words):\n",
-                                     kVersion, (unsigned)kept);
-    for (u32 i = 0; i < kept && i < 64; i++)
-    {
-        u32 a = g_inHit[i], base = (a & ~3u) - 0x10;
-        text += Utils::Format("%08X:", (unsigned)a);
-        for (u32 w = 0; w < 12; w++)
-        {
-            u32 v = 0;
-            text += Process::Read32(base + w * 4, v) ? Utils::Format(" %08X", (unsigned)v) : std::string(" --------");
-        }
-        text += Utils::Format("   (from %08X)\n", (unsigned)base);
-    }
-    File f;
-    if (File::Open(f, g_inputPath, File::RWC | File::TRUNCATE) == 0) { f.Write(text.c_str(), text.size()); f.Close(); }
-    if (!kept) { Say("Input scan: no candidate followed L+R+X. Run pass 1 (hold L+R+Y) again."); return; }
-    Say(Utils::Format("Input scan: %u address(es), saved to autoshinyhunter_input_scan.txt", (unsigned)kept));
-    for (u32 i = 0; i < kept && i < 4; i++) Say(Utils::Format("input %08X", (unsigned)g_inHit[i]));
-}
-
-// Returns true if it used this frame.
-static bool InputScanCallback(void)
-{
-    u32 held = Controller::GetKeysDown() & kButtonBits;
-    if (g_inScanning) { InputScanStep(held); return true; }
-    bool combo = held == kInputMask1 || held == kInputMask2;
-    if (!combo) { g_inComboHeld = false; return false; }
-    if (g_inComboHeld) return false;
-    g_inComboHeld = true;
-    if (g_state.active || g_scanning) { Say("Stop the hunt or scan before the input scan."); return true; }
-    if (held == kInputMask1)
-    {
-        g_inScanning = true; g_inRange = 0; g_inAt = kInputRanges[0].start; g_nIn = 0; g_inFull = false;
-        Say("Input scan: keep holding L+R+Y...");
-        return true;
-    }
-    if (!g_nIn) { Say("Input scan: hold L+R+Y first (pass 1)."); return true; }
-    InputFilter();
-    return true;
-}
-
-// Every press the plugin makes. With input_address set, the press is also written straight into
-// the game's own held-buttons value, for games that ignore CTRPF's injection.
+// Every press the plugin makes: CTRPF's injection (works in Sun/Moon and USUM), plus the
+// game's own button record through the input hook where the game needs it (ORAS).
 static void PressKeys(u32 keys)
 {
     Controller::InjectKey(keys);
-    if (g_cfg.inputAddress) Process::Write16(g_cfg.inputAddress, (u16)(keys & kButtonBits));
+    g_padInject = keys & kButtonBits;
 }
 
 // ---------------------------------------------------------------- shiny badge
@@ -913,6 +866,7 @@ static void BatteryCheck(void)
 
 static void HuntCallback(void)
 {
+    g_padInject = 0;   // the input hook only adds buttons pressed this frame
     bool toggle = Controller::IsKeysDown(kToggleCombo), unlock = Controller::IsKeysDown(kUnlockCombo);
     bool alert = Controller::IsKeysDown(kAlertCombo), scan = Controller::IsKeysDown(kScanCombo);
     bool status = Controller::IsKeysDown(kStatusCombo);
@@ -924,7 +878,6 @@ static void HuntCallback(void)
 
     if (g_scanning) { ScanStep(); return; }
     BatteryCheck();
-    if (InputScanCallback()) return;
 
     if (g_state.found)
     {
@@ -990,13 +943,13 @@ int main(void)
     g_statePath  = g_dir + "/autoshinyhunter_state.bin";
     g_timingPath = g_dir + "/autoshinyhunter_timing.bin";
     g_scanPath   = g_dir + "/autoshinyhunter_scan.txt";
-    g_inputPath  = g_dir + "/autoshinyhunter_input_scan.txt";
 
     std::vector<std::string> warnings;
     LoadConfig(warnings);
     g_badgeHidden = !g_cfg.shinyBadge;
     LoadState();
     LoadTiming();
+    InstallInputHook();
 
     // A new target species starts a fresh count, but never silently drops a shiny lock.
     if (g_cfg.hasSpecies && g_state.species != g_cfg.species)
@@ -1037,6 +990,7 @@ int main(void)
     Say(Utils::Format("Auto Shiny Hunter %s - %s", kVersion, game.c_str()));
     if (!g_cfgOk) Say(g_cfgError);
     for (size_t i = 0; i < warnings.size() && i < 2; i++) Say(warnings[i]);
+    if (!InputHookProblem().empty()) Say(InputHookProblem());
     if (g_game && !g_game->verified && !g_cfg.partyAddress && g_party)
         Say(Utils::Format("%s party address is unconfirmed; starting the hunt checks it.", g_game->name));
     if (g_cfgOk && g_cfg.battle && g_game && g_game->battle && !g_game->battleVerified && !g_cfg.battleAddress)

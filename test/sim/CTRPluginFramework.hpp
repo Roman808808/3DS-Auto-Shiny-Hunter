@@ -31,6 +31,7 @@ inline u8 *Map(u32 base, u32 size, u32 perm = 3)
 }
 inline std::vector<std::string> notes;
 inline u32 keysDown = 0, injected = 0, injectCount = 0, resetPresses = 0, writes16 = 0;
+inline int hookResult = 0; inline u32 hookTarget = 0, hookFlags = 0;
 inline std::string root = "/tmp/shsim";
 inline u64 titleId = 0x00040000001B5000ull;
 inline void (*callback)(void) = nullptr;
@@ -46,6 +47,16 @@ struct Controller {
     static bool IsKeysDown(u32 k) { return (sim::keysDown & k) == k; }
     static u32 GetKeysDown(bool = true) { return sim::keysDown; }
     static void InjectKey(u32 k) { sim::injected |= k; sim::injectCount++; if (k == (Key::L | Key::R | Key::Start)) sim::resetPresses++; }
+};
+// Hooks: records what the plugin asks for; sim::hookResult decides whether Enable() works.
+enum { USE_LR_TO_RETURN = 1 << 0, EXECUTE_OI_BEFORE_CB = 1 << 1, EXECUTE_OI_AFTER_CB = 1 << 2, MITM_MODE = 1 << 3, WRAP_SUB = 1 << 4 };
+enum class HookResult { Success, InvalidContext, InvalidAddress, AddressAlreadyHooked, TooManyHooks, HookParamsError,
+                        TargetInstructionCannotBeHandledAutomatically };
+struct Hook {
+    u32 target = 0, callback = 0, flags = 0; bool enabled = false;
+    Hook &Initialize(u32 t, u32 cb) { target = t; callback = cb; return *this; }
+    Hook &SetFlags(u32 f) { flags = f; return *this; }
+    HookResult Enable() { enabled = sim::hookResult == 0; sim::hookTarget = target; sim::hookFlags = flags; return (HookResult)sim::hookResult; }
 };
 struct Process {
     static bool Read32(u32 a, u32 &v) {
