@@ -16,7 +16,7 @@ A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Poké
 | Cartridge copies | Same title IDs as digital. Works and tested |
 | Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
 | Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
-| X / Y | Not supported yet |
+| X / Y | In progress for 3.0.0 (v1.5): party address and input hook found in X, not yet tested in a hunt. Every legendary is shiny-locked there, so gift mode only |
 | Wild encounters (SOS, random) | Not supported |
 
 ## Install
@@ -30,6 +30,8 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
    - Omega Ruby: `/luma/plugins/000400000011C400/`
    - Alpha Sapphire: `/luma/plugins/000400000011C500/`
+   - X: `/luma/plugins/0004000000055D00/`
+   - Y: `/luma/plugins/0004000000055E00/`
 2. Copy `autoshinyhunter.ini` to `/luma/plugins/` and set it up (see [Settings](#settings)), or use a ready-made file from [`examples`](examples).
 3. Start the game. An "Auto Shiny Hunter" message confirms the plugin loaded.
 
@@ -137,7 +139,7 @@ Please open an issue with any addresses you find, so they can be built in.
 | Your character doesn't walk to a wormhole legendary | The plugin only presses A, and Gen 7 ignores the D-Pad for walking. Hold the Circle Pad with a rubber band (see [Setting up a hunt](#setting-up-a-hunt)) |
 | `Battle mode doesn't know ...'s battle memory yet` | Find an address with the scanner during a battle and set `battle_address` |
 | `Shiny lock is on. L+Up clears it.` | Save your game, then press L + D-Pad Up to hunt again |
-| `Input hook doesn't match this version of ...` | Omega Ruby and Alpha Sapphire need update v1.4. Install it, then restart the game |
+| `Input hook doesn't match this version of ...` | Install the game's latest update (Omega Ruby / Alpha Sapphire v1.4, X / Y v1.5), then restart the game |
 | `Battery low - hunt stopped.` | Plug the 3DS in, then press L + D-Pad Down to carry on |
 
 ## Building from source

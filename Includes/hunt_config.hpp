@@ -291,17 +291,22 @@ struct Game
     uint32_t        nBattle;
     bool            battleVerified;  // battle addresses confirmed on hardware
     bool            ubLocked;        // Ultra Beast static encounters can't be shiny
-    uint8_t         gen;             // picks the shiny-lock list: 6 = ORAS, 7 = Sun/Moon/USUM
+    uint8_t         gen;             // 6 or 7 (Gen 6 needs the input hook)
+    uint8_t         locks;           // shiny-lock list: 0 = Gen 7, 1 = ORAS, 2 = X/Y
 };
 
 static const Game kGames[] = {
-    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7 },
-    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7 },
-    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7 },
-    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7 },
+    { 0x00040000001B5000ull, "Ultra Sun",  0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0 },
+    { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0 },
+    { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0 },
+    { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0 },
     // Gen 6. Party and battle copies found by scanning in Alpha Sapphire; Omega Ruby shares the layout.
-    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6 },
-    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6 },
+    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1 },
+    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1 },
+    // X / Y: party found by scanning in X v1.5; Y shares the layout. No battle copies yet:
+    // X/Y's static legendaries are all shiny-locked, so gift mode is the one to use.
+    { 0x0004000000055D00ull, "Pokemon X",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2 },
+    { 0x0004000000055E00ull, "Pokemon Y",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2 },
 };
 
 inline const Game *FindGame(uint64_t tid)
@@ -340,9 +345,21 @@ static const Locked kShinyLocked6[] = {
 // base odds of the supported games (Gen 6 and 7).
 inline uint32_t DefaultShinyOdds(bool battle, uint8_t gen = 7) { (void)battle; (void)gen; return 4096; }
 
-inline const char *ShinyLockedName(uint16_t species, uint8_t gen = 7)
+// X / Y. Smogon's X/Y legendary guide: every legendary in X and Y is shiny-locked
+// (Xerneas, Yveltal, Zygarde, Mewtwo, Articuno, Zapdos, Moltres); Bulbapedia and TCRF agree for
+// Mewtwo and Zygarde.
+// Left off until verified: the Kalos and Kanto starter gifts, Lucario, Lapras, the fossils,
+// Snorlax.
+static const Locked kShinyLockedXY[] = {
+    { 144, "Articuno" }, { 145, "Zapdos" },  { 146, "Moltres" }, { 150, "Mewtwo" },
+    { 716, "Xerneas" },  { 717, "Yveltal" }, { 718, "Zygarde" },
+};
+
+// list: 0 = Gen 7, 1 = ORAS, 2 = X/Y (Game::locks).
+inline const char *ShinyLockedName(uint16_t species, uint8_t list = 0)
 {
-    if (gen == 6) { for (const Locked &l : kShinyLocked6) if (l.species == species) return l.name; return nullptr; }
+    if (list == 1) { for (const Locked &l : kShinyLocked6) if (l.species == species) return l.name; return nullptr; }
+    if (list == 2) { for (const Locked &l : kShinyLockedXY) if (l.species == species) return l.name; return nullptr; }
     for (const Locked &l : kShinyLocked7) if (l.species == species) return l.name;
     return nullptr;
 }

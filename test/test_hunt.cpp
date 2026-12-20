@@ -186,8 +186,10 @@ static void TestParser()
     r = hunt::ParseConfig("species = 772\nstop_after = -1\n", c);
     Check(!r.Ok(), "stop_after = -1 refused");
     Check(hunt::ShinyLockedName(785) && !hunt::ShinyLockedName(772) && !hunt::ShinyLockedName(25), "lock list");
-    Check(hunt::ShinyLockedName(382, 6) && hunt::ShinyLockedName(252, 6) && !hunt::ShinyLockedName(785, 6)
-          && !hunt::ShinyLockedName(377, 6) && !hunt::ShinyLockedName(380, 6) && !hunt::ShinyLockedName(382, 7), "ORAS lock list");
+    Check(hunt::ShinyLockedName(382, 1) && hunt::ShinyLockedName(252, 1) && !hunt::ShinyLockedName(785, 1)
+          && !hunt::ShinyLockedName(377, 1) && !hunt::ShinyLockedName(380, 1) && !hunt::ShinyLockedName(382, 0), "ORAS lock list");
+    Check(hunt::ShinyLockedName(716, 2) && hunt::ShinyLockedName(150, 2) && hunt::ShinyLockedName(144, 2)
+          && !hunt::ShinyLockedName(150, 1) && !hunt::ShinyLockedName(142, 2), "X/Y lock list");
 }
 
 // Runs frames until the game would reset (plugin presses the reset combo) or `limit` frames pass.
@@ -707,7 +709,7 @@ int main()
         (void)inj;
         text[0xBF0] ^= 1;   // a different game version
         Wipe(); WriteIni("species = 380\nmode = battle\n"); FreshParty(5); Boot();
-        Check(g_inputHook == InputHook::Mismatch && Saw("Input hook doesn't match this version of Alpha Sapphire (needs v1.4)"), "other version: no hook, told why");
+        Check(g_inputHook == InputHook::Mismatch && Saw("Input hook doesn't match this version of Alpha Sapphire (needs the latest update)"), "other version: no hook, told why");
         Press(TOGGLE);
         Check(!g_state.active && Saw("Hunting is off"), "other version: hunt refused");
         text[0xBF0] ^= 1;
@@ -718,6 +720,15 @@ int main()
         sim::titleId = 0x000400000011C400ull;
         Wipe(); WriteIni("species = 380\nmode = battle\n"); Boot();
         Check(g_inputHook == InputHook::On && sim::hookTarget == 0x00202BEC && !Saw("Input hook"), "Omega Ruby: same hook as Alpha Sapphire");
+        u8 *xtext = sim::Map(0x001EF000, 0x1000, 1);
+        std::memcpy(xtext + 0x54C, code, sizeof code);
+        sim::titleId = 0x0004000000055D00ull;
+        Wipe(); WriteIni("species = 696\n"); Boot();
+        Check(g_inputHook == InputHook::On && sim::hookTarget == 0x001EF54C && Saw("- Pokemon X") && g_party == 0x08CE1CF8
+              && g_stride == 0x1E4 && !Saw("unconfirmed"), "Pokemon X: party address and hook at 0x1EF54C");
+        sim::titleId = 0x0004000000055E00ull;
+        Wipe(); WriteIni("species = 716\n"); Boot(); Press(TOGGLE);
+        Check(!g_state.active && Saw("Xerneas (#716) is shiny-locked in Pokemon Y"), "Pokemon Y: X/Y lock list");
         sim::titleId = 0x00040000001B5000ull;
         Wipe(); WriteIni(ini); Boot();
         Check(g_inputHook == InputHook::NotNeeded && !Saw("Input hook") && !Saw("press buttons"), "Gen 7: no hook needed");

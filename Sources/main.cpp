@@ -355,6 +355,12 @@ static const InputHookSite kInputHooks[] = {
     { 0x000400000011C400ull, 0x00202BEC,   // Omega Ruby v1.4: same code at the same address
       { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
         0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 } },
+    { 0x0004000000055D00ull, 0x001EF54C,   // X v1.5: the same routine, found by searching for these bytes
+      { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
+        0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 } },
+    { 0x0004000000055E00ull, 0x001EF54C,   // Y v1.5: assumed to match X; the byte check decides
+      { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
+        0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 } },
 };
 enum class InputHook { NotNeeded, Unknown, Mismatch, Failed, On };
 static InputHook    g_inputHook = InputHook::NotNeeded;
@@ -404,7 +410,7 @@ static std::string InputHookProblem(void)
     switch (g_inputHook)
     {
     case InputHook::Unknown:  return Utils::Format("The plugin can't press buttons in %s yet. Hunting is off.", name);
-    case InputHook::Mismatch: return Utils::Format("Input hook doesn't match this version of %s (needs v1.4). Hunting is off.", name);
+    case InputHook::Mismatch: return Utils::Format("Input hook doesn't match this version of %s (needs the latest update). Hunting is off.", name);
     case InputHook::Failed:   return Utils::Format("Input hook failed to start in %s. Hunting is off.", name);
     default:                  return "";
     }
@@ -439,7 +445,7 @@ static std::string StartChecks(std::string &note)
 {
     if (!g_cfgOk) return g_cfgError;
     // Unknown titles keep the Gen 7 list, as before.
-    const char *locked = hunt::ShinyLockedName(g_cfg.species, g_game ? g_game->gen : 7);
+    const char *locked = hunt::ShinyLockedName(g_cfg.species, g_game ? g_game->locks : 0);
     if (locked && !g_cfg.ignoreShinyLock)
         return Utils::Format("%s (#%u) is shiny-locked in %s. Hunt refused.", locked, (unsigned)g_cfg.species,
                              g_game ? g_game->name : "Gen 7");
