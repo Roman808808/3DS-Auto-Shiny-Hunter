@@ -301,9 +301,9 @@ static const Game kGames[] = {
     { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0, 0 },
     { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0 },
     { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0 },
-    // Gen 6. Party and battle copies found by scanning in Alpha Sapphire; Omega Ruby shares the layout.
-    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0 },
-    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0 },
+    // Gen 6. Party, battle copies and chain fishing counter found in Alpha Sapphire; Omega Ruby shares the layout.
+    { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460 },
+    { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460 },
     // X / Y: party and chain fishing counter found in X v1.5; Y assumed to share them. No battle copies:
     // X/Y's static legendaries are all shiny-locked, so gift mode is the one to use.
     { 0x0004000000055D00ull, "Pokemon X",      0x08CE1CF8, 0x1E4, true, nullptr,     0, false, false, 6, 2, 0x08D1B2C4 },

@@ -10,7 +10,7 @@ Working notes for `mode = chain`. Edit freely; this file is the plan, not user d
 | Pausing a running hunt in chain mode | Done (same as egg mode) |
 | Number search (L+Left) | Built; used on X to find the chain fishing counter |
 | Overlay (L+Down) and chain status (L+Select) | Built for chain fishing; needs a run on the console |
-| Built-in counter addresses | X: chain fishing at 0x08D1B2C4 (1 byte), Y assumed the same. ORAS, DexNav and SOS: not found yet |
+| Built-in counter addresses | Chain fishing (1 byte): X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same). DexNav and SOS: not found yet |
 
 ## Settings
 

@@ -751,7 +751,10 @@ int main()
         Check(g_chainAddr == 0x08D1B2C0, "chain_address overrides the built-in counter");
         sim::titleId = 0x000400000011C500ull;
         WriteIni("mode = chain\n"); Boot();
-        Check(g_chainAddr == 0 && Saw("No chain fishing counter known for Alpha Sapphire yet"), "ORAS: no counter yet, says how to find it");
+        Check(g_chainAddr == 0x08D3B460 && !Saw("No chain fishing counter"), "Alpha Sapphire: built-in chain fishing counter");
+        sim::titleId = 0x0004000000164800ull;
+        WriteIni("mode = chain\nchain = fishing\n"); Boot();
+        Check(g_chainAddr == 0 && Saw("No chain fishing counter known for Sun yet"), "a game without a counter says how to find it");
         Press(TOGGLE);
         Check(Saw("No chain counter for this game yet"), "L+Down without a counter");
         sim::titleId = 0x00040000001B5000ull;
