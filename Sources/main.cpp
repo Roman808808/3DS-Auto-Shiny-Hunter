@@ -815,10 +815,8 @@ static bool ChainOverlay(const Screen &scr)
     if (!g_cfg.chain || !g_overlayOn || !g_chainAddr || !scr.IsTop) return false;
     u32 c = g_chainNow;
     std::string text = Utils::Format("Fishing chain %u - 1/%u", (unsigned)c, (unsigned)FishingOdds(c));
-    int w = 12 + 8 * (int)text.size();   // the system font is wider than 6 px a character
-    scr.DrawRect(4, 4, w, 18, kInk, true);
-    scr.DrawRect(3, 3, w + 2, 20, kWhite, false);
-    scr.DrawSysfont(text, 8, 5, kWhite);
+    // CTRPF's small built-in font: much cheaper per frame than the system font, which lagged X/Y.
+    scr.Draw(text, 6, 6, kWhite, kInk);
     return true;
 }
 

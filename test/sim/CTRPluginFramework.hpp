@@ -92,7 +92,8 @@ struct Process {
     static u64 GetTitleID() { return sim::titleId; }
 };
 struct Color { u8 r,g,b,a; Color(u8 r_, u8 g_, u8 b_, u8 a_=255):r(r_),g(g_),b(b_),a(a_){} };
-struct Screen { bool IsTop = true; void DrawRect(int,int,int,int,const Color&,bool=true) const {} int DrawSysfont(const std::string &t,int,int,const Color&) const { sim::drawn.push_back(t); return 0; } };
+struct Screen { bool IsTop = true; void DrawRect(int,int,int,int,const Color&,bool=true) const {} int DrawSysfont(const std::string &t,int,int,const Color&) const { sim::drawn.push_back(t); return 0; }
+                 int Draw(const std::string &t,unsigned,unsigned,const Color&,const Color&) const { sim::drawn.push_back(t); return 0; } };
 struct OSD {
     static int Notify(const std::string &s) { sim::notes.push_back(s); return 0; }
     static void Run(bool (*f)(const Screen &)) { if (sim::osds.empty()) sim::osd = f; sim::osds.push_back(f); }
