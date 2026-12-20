@@ -1214,6 +1214,7 @@ static u64  g_lastBatteryMs = 0;
 
 static void BatteryCheck(void)
 {
+    if (!g_cfg.batteryGuard) { g_batteryLow = false; return; }
     if ((!g_state.active || NoHuntMode()) && !g_state.found) return;
     u64 now = osGetTime();
     if (g_lastBatteryMs && now - g_lastBatteryMs < kBatteryCheckMs) return;

@@ -37,6 +37,7 @@ struct Config
     uint32_t chainAddress = 0;        // chain_address: the game's chain counter, for versions without one built in
     uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
+    bool     batteryGuard = true;     // battery_guard: stop the hunt on a low battery that isn't charging
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
     uint32_t shinyOdds = 0;           // 1 in N, for the status combo only; 0 = default for the mode
 };
@@ -196,6 +197,10 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         else if (key == "shiny_reminder")
         {
             if (!ToBool(lval, cfg.shinyReminder)) bad("yes or no");
+        }
+        else if (key == "battery_guard")
+        {
+            if (!ToBool(lval, cfg.batteryGuard)) bad("yes or no");
         }
         else if (key == "shiny_odds")
         {

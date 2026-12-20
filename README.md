@@ -103,6 +103,7 @@ The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/lum
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `shiny_badge` | `yes` | `no` keeps the SHINY! badge hidden (L + D-Pad Right still shows it) |
 | `shiny_reminder` | `yes` | `no` turns off the 30-second "save your game" reminder |
+| `battery_guard` | `yes` | `no` turns off the battery guard (no low-battery stop or warning) |
 | `shiny_odds` | blank | Odds the L + Select status uses, as `4096` or `1/4096`. Blank uses 1/4096 (gifts never get the Shiny Charm) |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked |
 | `esv_watch` | off | Egg mode: up to 8 more TSVs (0–4095), comma-separated. Eggs that hatch shiny for them are flagged |

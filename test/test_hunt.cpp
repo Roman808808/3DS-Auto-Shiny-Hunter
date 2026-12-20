@@ -540,6 +540,11 @@ int main()
         ::simTimeMs += 61000; Frame(); ::simTimeMs += 61000; Frame();
         Check(g_state.active && simPtmInits > 0, "power service unavailable: guard stays off");
         Press(TOGGLE);
+        simPtmFails = false; simBatteryLevel = 0;
+        Wipe(); WriteIni(ini + "battery_guard = no\n"); FreshParty(5); Boot(); Press(TOGGLE);
+        ::simTimeMs += 61000; Frame(); ::simTimeMs += 61000; Frame();
+        Check(g_state.active && !Saw("Battery low"), "battery_guard = no: no stop");
+        Press(TOGGLE);
         simPtmFails = false; simBatteryLevel = 5;
     }
 
