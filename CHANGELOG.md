@@ -14,6 +14,9 @@
 ### Changed (plugin)
 - `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; gift and battle modes still require it.
 
+### Changed
+- The default `autoshinyhunter.ini` is down to the main settings (species, mode, tsv, stop_after, preview_address, plus a commented `chain` line); the examples only list what their hunt needs. Every other setting still works and is listed in the README, now grouped into Main, Egg and chain mode, and Advanced. `slot` moved to Advanced, since `auto` almost always works.
+
 ### Added
 - `examples/eggs.ini`, plus `examples/chain-fishing.ini`, `examples/dexnav.ini` and `examples/sos.ini` (SOS in progress) for chain mode.
 - `Includes/species_names.hpp`: National Dex names 1-721, for the DexNav overlay.
