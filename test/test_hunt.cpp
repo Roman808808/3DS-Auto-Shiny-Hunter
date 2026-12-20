@@ -220,7 +220,7 @@ int main()
 
     std::cout << "normal hunt, auto slot\n";
     Wipe(); WriteIni(ini); FreshParty(5); Boot();
-    Check(Saw("Auto Shiny Hunter 2.0.0-dev - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
+    Check(Saw("Auto Shiny Hunter 2.0.0 - Ultra Sun") && Saw("Target #772 (gift)"), "launch messages");
     Press(TOGGLE);
     Check(g_state.active && g_state.watchSlot == 6 && Saw("watching party slot 6"), "auto slot = 6");
     bool reset = RunUntilReset(3000, [](u32 f) { if (f == 400) PutMon(6, 772, false); });

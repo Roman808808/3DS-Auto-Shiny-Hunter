@@ -20,7 +20,7 @@
 namespace CTRPluginFramework
 {
 
-static const char *kVersion = "2.0.0-dev";
+static const char *kVersion = "2.0.0";
 
 // On-screen message. Anything longer than kLineMax is split at the space nearest its middle
 // and sent as two notifications ("... -" / "- ..."), so it stacks as two lines on the 3DS screen.

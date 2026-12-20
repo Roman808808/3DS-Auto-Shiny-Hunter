@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 (2026-12-19)
 
 ### Added (plugin)
 - Omega Ruby and Alpha Sapphire: built-in party address (0x08CFB26C, slots 0x1E4 apart) and four battle copies (0x081FEEC8, 0x081FFA6C, 0x08803F50, 0x08805698), found by scanning in Alpha Sapphire. ORAS gifts appear to be shiny-locked, so battle mode is the one to use there.

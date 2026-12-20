@@ -1,6 +1,6 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
+A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
 
 - Mashes A through the dialogue, checks the Pokémon before every button press, and soft-resets if it isn't shiny.
 - Picks up again by itself after every reset, and retries a reset until it takes.
@@ -15,6 +15,8 @@ A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Poké
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
 | Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
+| Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
+| X / Y | Not supported yet |
 | Wild encounters (SOS, random) | Not supported |
 
 ## Install
@@ -26,6 +28,8 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
    - Moon: `/luma/plugins/0004000000175E00/`
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
    - Ultra Moon: `/luma/plugins/00040000001B5100/`
+   - Omega Ruby: `/luma/plugins/000400000011C400/`
+   - Alpha Sapphire: `/luma/plugins/000400000011C500/`
 2. Copy `autoshinyhunter.ini` to `/luma/plugins/` and set it up (see [Settings](#settings)), or use a ready-made file from [`examples`](examples).
 3. Start the game. An "Auto Shiny Hunter" message confirms the plugin loaded.
 
@@ -127,6 +131,8 @@ Please open an issue with any addresses you find, so they can be built in.
 | Your character doesn't walk to a wormhole legendary | The plugin only presses A, and Gen 7 ignores the D-Pad for walking. Hold the Circle Pad with a rubber band (see [Setting up a hunt](#setting-up-a-hunt)) |
 | `Battle mode doesn't know ...'s battle memory yet` | Find an address with the scanner during a battle and set `battle_address` |
 | `Shiny lock is on. L+Up clears it.` | Save your game, then press L + D-Pad Up to hunt again |
+| `Input hook doesn't match this version of ...` | Omega Ruby and Alpha Sapphire need update v1.4. Install it, then restart the game |
+| `Battery low - hunt stopped.` | Plug the 3DS in, then press L + D-Pad Down to carry on |
 
 ## Building from source
 
