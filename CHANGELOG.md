@@ -4,30 +4,31 @@
 
 ### Added (plugin)
 - Egg mode (`mode = egg`): lists the eggs in your party with their ESV (the egg's PSV), and marks the ones that hatch shiny for you. Your TSV is read from the eggs, or from `tsv`. L+Down lists them; with `egg_auto` (on by default) a new egg is listed as soon as it joins the party. The list is saved to `autoshinyhunter_eggs.txt`. Works in Sun/Moon, Ultra Sun/Ultra Moon and Omega Ruby/Alpha Sapphire.
-- `shiny_charm` now applies to every mode's odds: L+Select shows 1/1366 in battle mode with the Charm (three rolls), 1/4096 for gifts (the Charm doesn't apply to them), and the chain overlay adds its extra attempts.
-
-### Removed
-- `shiny_odds` (added in 2.0.0): replaced by `shiny_charm`. An old `shiny_odds` line is ignored with a notice at launch, not an error.
-
-### Added (plugin, continued)
-- `battery_guard` setting (default `yes`): `no` turns off the battery guard.
 - `esv_watch`: up to 8 other TSVs; eggs that hatch shiny for them are flagged (for trading).
-- Egg mode pauses a running hunt without touching its reset count, time or shiny lock.
-
+- Egg and chain modes pause a running hunt without touching its reset count, time or shiny lock.
+- Chain mode (`mode = chain`, settings `chain = auto/fishing/dexnav/sos` and `chain_address`):
+  - Number search (L+Left): type the chain value on CTRPF's keyboard; each later search narrows the matches; results in `autoshinyhunter_numbers.txt`.
+  - Chain fishing overlay (X/Y, Omega Ruby/Alpha Sapphire): L+Down shows `Fishing chain N - 1/odds`, L+Select shows the chain, the best this session and the odds, and a broken chain is reported. Odds follow Bulbapedia (1 + 2 attempts per hook up to 20). Counters found with the number search: X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same).
+  - DexNav overlay (Omega Ruby/Alpha Sapphire): shows the species just encountered (whichever species' search level went up), its search level and the odds for its next encounter, e.g. `Wurmple's Odds` / `DexNav chain 23 - #265 Lv 145 - 1/1012`; flags the 50th and 100th encounters and reports a broken chain; L+Select adds the 4% boost, 50th and 100th odds. Odds reproduce Serebii's DexNav table. `chain = auto` shows DexNav while a DexNav chain runs, fishing otherwise. Counters: DexNav chain 0x08D3B57C, search levels from 0x08C82668 (2 bytes per species).
+  - SOS (Sun/Moon, USUM) is still to come. The plan is in `docs/chain-mode.md`.
 - X and Y (v1.5), in progress: party address 0x08CE1CF8 (slots 0x1E4 apart), found by scanning in X; the input hook at 0x1EF54C (the same routine as ORAS, found by searching X's code for its bytes); a shiny-lock list (every X/Y legendary: Xerneas, Yveltal, Zygarde, Mewtwo and the three birds). No battle addresses: use gift mode. Y is assumed to match X; the hook's byte check confirms it at launch.
-- Chain mode, in progress (`mode = chain`): its settings are in place (`chain = auto/fishing/dexnav/sos`, `shiny_charm`, `chain_address`) and it pauses a running hunt like egg mode. The number search (L+Left: type the chain value on CTRPF's keyboard; each later search narrows the matches; results in `autoshinyhunter_numbers.txt`) is built, and so is the chain fishing overlay: L+Down shows `Fishing chain N - 1/odds` on the top screen, L+Select shows the chain, the best this session and the odds, and a broken chain is reported. Odds follow Bulbapedia (1 + 2 attempts per hook up to 20, plus 2 with `shiny_charm`). Built-in counters, found with the number search: X 0x08D1B2C4 (Y assumed the same) and Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same). DexNav overlay for Omega Ruby / Alpha Sapphire: shows the species just encountered (whichever species' search level went up), its search level and the odds for its next encounter, e.g. `Wurmple's Odds` / `DexNav chain 23 - #265 Lv 145 - 1/1012`, flags the 50th and 100th encounters, and reports a broken DexNav chain; L+Select adds the 4% boost, 50th and 100th odds. Odds reproduce Serebii's DexNav table. `chain = auto` shows DexNav while a DexNav chain runs, fishing otherwise; `species` is optional (only the starting species). Counters: DexNav chain 0x08D3B57C, search levels from 0x08C82668 (2 bytes per species). SOS is still to come. The plan is in `docs/chain-mode.md`.
+- `battery_guard` setting (default `yes`): `no` turns off the battery guard.
 
 ### Changed (plugin)
-- `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; gift and battle modes still require it.
+- `shiny_charm` applies to every mode's odds: L+Select shows 1/1366 in battle mode with the Charm (three rolls), 1/4096 for gifts (the Charm doesn't apply to them), and the chain overlay adds its extra attempts.
+- `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; chain mode only uses it as DexNav's starting species; gift and battle modes still require it.
+
+### Removed (plugin)
+- `shiny_odds` (added in 2.0.0): replaced by `shiny_charm`. An old `shiny_odds` line is ignored with a notice at launch, not an error.
 
 ### Changed
+- The default `autoshinyhunter.ini` is down to the main settings (species, mode, tsv, stop_after, shiny_charm, preview_address, plus a commented `chain` line); the examples only list what their hunt needs. Every other setting still works and is listed in the README, now grouped into Main, Egg and chain mode, and Advanced. `slot` moved to Advanced, since `auto` almost always works.
 - README: the Recommended hunts section is removed (the examples folder and the Status table cover it).
-- The default `autoshinyhunter.ini` is down to the main settings (species, mode, tsv, stop_after, preview_address, plus a commented `chain` line); the examples only list what their hunt needs. Every other setting still works and is listed in the README, now grouped into Main, Egg and chain mode, and Advanced. `slot` moved to Advanced, since `auto` almost always works.
 
 ### Added
-- `examples/eggs.ini`, plus `examples/chain-fishing.ini`, `examples/dexnav.ini` and `examples/sos.ini` (SOS in progress) for chain mode.
+- `examples/eggs.ini`, `examples/chain-fishing.ini`, `examples/dexnav.ini` and `examples/sos.ini` (SOS in progress).
 - `Includes/species_names.hpp`: National Dex names 1-721, for the DexNav overlay.
-- `docs/chain-mode.md`: the chain mode plan (settings, controls, number search, odds to confirm).
+- `docs/chain-mode.md`: the chain mode plan (settings, controls, number search, odds).
 
 ## 2.0.0 (2026-12-19)
 
