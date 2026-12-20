@@ -58,23 +58,6 @@ It then resets until a shiny appears, showing `Reset N - not shiny` each time. O
 
 Battle mode never resets without having seen the encounter: if no battle starts in time, it stops and says why.
 
-## Recommended hunts
-
-Gifts that can be shiny, at 1/4096 per reset (the Shiny Charm doesn't apply). Each has a ready-made file in [`examples`](examples): rename it to `autoshinyhunter.ini` and set your TSV. The Partner Cap Pikachu file already has the right one. For the Ultra Beasts, use `examples/ultra-beast.ini`, which needs no TSV.
-
-| Gift | Games | `species` | `tsv` | Where | Notes |
-|---|---|---|---|---|---|
-| Type: Null | USUM | `772` | yours | Wicke, Ancient Poni Path, after the Elite Four | With party and boxes full, Wicke gives it at Aether Paradise instead. Example file includes a preview address for faster resets |
-| Type: Null | SM | `772` | yours | Gladion, Aether Paradise, after the Elite Four | |
-| Poipole | USUM | `803` | yours | Ultra Recon Squad, Megalo Tower, after Ultra Necrozma | Example file includes a preview address for faster resets |
-| Partner Cap Pikachu | USUM | `25` | `1009` | Deliveryman in Pikachu Valley, after its QR Code | Its OT is Ash. It can never be shiny for you if your own TSV is also 1009 |
-| Porygon | All | `137` | yours | Aether House, Route 15 | SM: after the Elite Four. USUM: after Team Rainbow Rocket |
-| Aerodactyl | All | `142` | yours | Ace Trainer on the Huntail boat, Seafolk Village | |
-
-USUM = Ultra Sun and Ultra Moon, SM = Sun and Moon.
-
-In **Omega Ruby and Alpha Sapphire**, the in-game gifts appear to be shiny-locked, so hunt static legendaries in battle mode (`mode = battle`, `species` set to the legendary). The plugin refuses the ones it knows are shiny-locked there (Kyogre, Groudon, Rayquaza, Deoxys).
-
 ## Controls
 
 | Combo | Action |
