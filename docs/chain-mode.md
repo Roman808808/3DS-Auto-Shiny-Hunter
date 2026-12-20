@@ -8,7 +8,7 @@ Working notes for `mode = chain`. Edit freely; this file is the plan, not user d
 |---|---|
 | `.ini` settings (`mode = chain`, `chain`, `shiny_charm`, `chain_address`) | Parsed and tested |
 | Pausing a running hunt in chain mode | Done (same as egg mode) |
-| Number search (L+Left) | Not built |
+| Number search (L+Left) | Built and tested in the simulator; needs a run on the console |
 | Overlay (L+Down) and chain status (L+Select) | Not built |
 | Built-in counter addresses | None yet: find them with the number search |
 
@@ -41,7 +41,7 @@ species     = 41       ; DexNav only (search level is per species)
 3. Raise or break the chain, L+Left again with the new value: only addresses that changed to it stay.
 4. Repeat until one or two remain, then confirm with `chain_address` and report it so it can be built in.
 
-Same memory ranges as the species scanner. Writes the matches to `autoshinyhunter_numbers.txt`.
+Values up to 255 are searched as 1 byte, larger ones as 2 bytes. It covers the game's own data (0x00100000-0x06000000) plus the species scanner's ranges, and skips the plugin's memory. Up to 32,768 matches are kept; if the first search fills that, start with a bigger chain value. Cancelling the keyboard clears the matches; L+Left during a first search cancels it. Writes the matches to `autoshinyhunter_numbers.txt` (up to 500 listed).
 
 ## Odds (confirm on Bulbapedia before building)
 

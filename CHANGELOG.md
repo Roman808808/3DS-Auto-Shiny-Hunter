@@ -8,7 +8,7 @@
 - Egg mode pauses a running hunt without touching its reset count, time or shiny lock.
 
 - X and Y (v1.5), in progress: party address 0x08CE1CF8 (slots 0x1E4 apart), found by scanning in X; the input hook at 0x1EF54C (the same routine as ORAS, found by searching X's code for its bytes); a shiny-lock list (every X/Y legendary: Xerneas, Yveltal, Zygarde, Mewtwo and the three birds). No battle addresses: use gift mode. Y is assumed to match X; the hook's byte check confirms it at launch.
-- Chain mode, in progress (`mode = chain`): its settings are in place (`chain = auto/fishing/dexnav/sos`, `shiny_charm`, `chain_address`) and it pauses a running hunt like egg mode. The number search and the overlay aren't built yet; the plan is in `docs/chain-mode.md`.
+- Chain mode, in progress (`mode = chain`): its settings are in place (`chain = auto/fishing/dexnav/sos`, `shiny_charm`, `chain_address`) and it pauses a running hunt like egg mode. The number search (L+Left: type the chain value on CTRPF's keyboard; each later search narrows the matches; results in `autoshinyhunter_numbers.txt`) is built; the overlay isn't yet. The plan is in `docs/chain-mode.md`.
 
 ### Changed (plugin)
 - `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; gift and battle modes still require it.

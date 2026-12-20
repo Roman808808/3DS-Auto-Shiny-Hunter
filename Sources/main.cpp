@@ -625,6 +625,121 @@ static void PressKeys(u32 keys)
     g_padInject = keys & kButtonBits;
 }
 
+// ---------------------------------------------------------------- number search (chain mode)
+// Finds a game counter (the chain) by its value. L+Left asks for the current value on CTRPF's
+// keyboard. The first search keeps every address holding it (1 byte for values up to 255,
+// else 2 bytes); each later search keeps only the addresses that now hold the new value.
+// Cancelling the keyboard clears the matches. Results go to autoshinyhunter_numbers.txt.
+// The plugin's own memory (0x06000000-0x08000000) is skipped.
+static const ScanRange kNumRanges[] = { { 0x00100000, 0x06000000 }, { 0x08000000, 0x10000000 }, { 0x30000000, 0x40000000 } };
+static const u32 kNumRangeCount = sizeof(kNumRanges) / sizeof(kNumRanges[0]);
+static const u32 kNumBytesPerFrame = 0x40000, kMaxNumHits = 32768, kNumListOnScreen = 6;
+static bool g_numScanning = false, g_numFull = false;
+static u32  g_numRange = 0, g_numAt = 0, g_nNum = 0, g_numValue = 0, g_numRounds = 0;
+static u8   g_numWidth = 1;
+static u32  g_numHit[kMaxNumHits];
+
+static bool NumAt(u32 a, u32 &v)
+{
+    if (g_numWidth == 1) { u8 b = 0; if (!Process::Read8(a, b)) return false; v = b; return true; }
+    u16 h = 0; if (!Process::Read16(a, h)) return false; v = h; return true;
+}
+
+static void NumReport(void)
+{
+    std::string text = Utils::Format("Auto Shiny Hunter %s number search, round %u: %u address(es) hold %u (%u-byte)%s\n",
+                                     kVersion, (unsigned)g_numRounds, (unsigned)g_nNum, (unsigned)g_numValue,
+                                     (unsigned)g_numWidth, g_numFull ? ", list full" : "");
+    for (u32 i = 0; i < g_nNum && i < 500; i++) text += Utils::Format("%08X\n", (unsigned)g_numHit[i]);
+    File f;
+    if (File::Open(f, g_dir + "/autoshinyhunter_numbers.txt", File::RWC | File::TRUNCATE) == 0) { f.Write(text.c_str(), text.size()); f.Close(); }
+    if (!g_nNum) { Say("Number search: no matches left. L+Left starts again."); g_numRounds = 0; return; }
+    Say(Utils::Format("Number search: %u match(es) for %u%s", (unsigned)g_nNum, (unsigned)g_numValue,
+                      g_numFull ? " (list full: search a bigger value first)" : ""));
+    if (g_nNum <= kNumListOnScreen)
+        for (u32 i = 0; i < g_nNum; i++) Say(Utils::Format("number %08X", (unsigned)g_numHit[i]));
+}
+
+static void NumSpan(u32 from, u32 to)
+{
+    if (g_numWidth == 1)
+    {
+        const u8 *p = reinterpret_cast<const u8 *>(from), *e = reinterpret_cast<const u8 *>(to);
+        for (; p < e; p++)
+            if (*p == g_numValue) { if (g_nNum < kMaxNumHits) g_numHit[g_nNum++] = (u32)(uintptr_t)p; else g_numFull = true; }
+        return;
+    }
+    for (u32 a = (from + 1) & ~1u; a + 2 <= to; a += 2)
+        if (*reinterpret_cast<const u16 *>(a) == g_numValue) { if (g_nNum < kMaxNumHits) g_numHit[g_nNum++] = a; else g_numFull = true; }
+}
+
+static void NumScanStep(void)
+{
+    u32 bytes = 0, queries = 0;
+    while (g_numRange < kNumRangeCount && bytes < kNumBytesPerFrame && queries < kScanQueriesPerFrame)
+    {
+        u32 rangeEnd = kNumRanges[g_numRange].end, next;
+        MemInfo mi;
+        PageInfo pi;
+        queries++;
+        if (R_FAILED(svcQueryMemory(&mi, &pi, g_numAt))) next = g_numAt + 0x1000;
+        else
+        {
+            u64 blockEnd64 = (u64)mi.base_addr + mi.size;
+            u32 blockEnd = blockEnd64 > rangeEnd ? rangeEnd : (u32)blockEnd64;
+            if (blockEnd <= g_numAt) blockEnd = g_numAt + 0x1000;
+            if (!Readable(mi)) next = blockEnd;
+            else
+            {
+                u32 room = kNumBytesPerFrame - bytes;
+                next = (blockEnd - g_numAt > room) ? g_numAt + room : blockEnd;
+                NumSpan(g_numAt, next);
+                bytes += next - g_numAt;
+            }
+        }
+        if (next > rangeEnd) next = rangeEnd;
+        g_numAt = next;
+        if (g_numAt >= rangeEnd && ++g_numRange < kNumRangeCount) g_numAt = kNumRanges[g_numRange].start;
+    }
+    if (g_numRange < kNumRangeCount) return;
+    g_numScanning = false;
+    NumReport();
+}
+
+// L+Left in chain mode.
+static void NumberSearch(void)
+{
+    if (g_numScanning) { g_numScanning = false; g_nNum = 0; g_numRounds = 0; Say("Number search cancelled."); return; }
+    Keyboard kb(g_nNum ? "Chain value now (narrows the matches):" : "Chain value now (first search):");
+    kb.IsHexadecimal(false);
+    u32 v = 0;
+    if (kb.Open(v) < 0)
+    {
+        bool had = g_nNum != 0;
+        g_nNum = 0; g_numRounds = 0; g_numFull = false;
+        Say(had ? "Number search reset." : "Number search cancelled.");
+        return;
+    }
+    if (v > 0xFFFF) { Say("Number search: values up to 65535 only."); return; }
+    g_numValue = v;
+    g_numRounds++;
+    if (!g_nNum)
+    {
+        g_numWidth = v <= 0xFF ? 1 : 2;
+        g_numFull = false; g_numScanning = true; g_numRange = 0; g_numAt = kNumRanges[0].start;
+        Say(Utils::Format("Number search: looking for %u... (L+Left cancels)", (unsigned)v));
+        return;
+    }
+    u32 kept = 0;
+    for (u32 i = 0; i < g_nNum; i++)
+    {
+        u32 now = 0;
+        if (NumAt(g_numHit[i], now) && now == v) g_numHit[kept++] = g_numHit[i];
+    }
+    g_nNum = kept;
+    NumReport();
+}
+
 // ---------------------------------------------------------------- shiny badge
 // One small dark box, a gold outline and one word, top screen only, only while the shiny
 // lock is on. Nothing is drawn during the hunt. L + D-Pad Right hides or shows it;
@@ -805,11 +920,8 @@ static void EggTick(void)
 static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status)
 {
     if (toggle && g_cfg.egg && !unlock && !alert && !scan) { ShowEggs(); return; }
-    if (g_cfg.chain && (toggle || scan) && !unlock && !alert)
-    {
-        Say(scan ? "Chain mode: the number search isn't built yet." : "Chain mode: the overlay isn't built yet.");
-        return;
-    }
+    if (g_cfg.chain && scan && !unlock && !alert) { NumberSearch(); return; }
+    if (g_cfg.chain && toggle && !unlock && !alert) { Say("Chain mode: the overlay isn't built yet."); return; }
     if (status && !toggle) { ShowStatus(); return; }
     if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
     if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
@@ -959,7 +1071,7 @@ static void HuntCallback(void)
     BatteryCheck();
 
     if (g_cfg.egg && !g_state.found) { EggTick(); return; }
-    if (g_cfg.chain && !g_state.found) return;   // overlay and number search: 3.0.0, in progress
+    if (g_cfg.chain && !g_state.found) { if (g_numScanning) NumScanStep(); return; }   // overlay: in progress
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
@@ -1093,7 +1205,7 @@ int main(void)
     else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
     else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
     else if (g_cfgOk && g_cfg.egg) Say("Egg mode. L+Down lists the eggs in your party.");
-    else if (g_cfgOk && g_cfg.chain) Say("Chain mode (in progress): settings loaded, overlay not built yet.");
+    else if (g_cfgOk && g_cfg.chain) Say("Chain mode (in progress). L+Left: number search. Overlay not built yet.");
     else if (g_cfgOk)        Say(Utils::Format("Target #%u (%s). Ready: L+Down to start", (unsigned)g_cfg.species,
                                                        g_cfg.battle ? "battle" : "gift"));
     else                     Say("Fix autoshinyhunter.ini, then restart the game.");

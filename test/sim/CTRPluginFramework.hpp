@@ -31,6 +31,7 @@ inline u8 *Map(u32 base, u32 size, u32 perm = 3)
 }
 inline std::vector<std::string> notes;
 inline u32 keysDown = 0, injected = 0, injectCount = 0, resetPresses = 0, writes16 = 0;
+inline u32 kbValue = 0, kbOpened = 0; inline bool kbCancel = false; inline std::string kbTitle;
 inline int hookResult = 0; inline u32 hookTarget = 0, hookFlags = 0;
 inline std::string root = "/tmp/shsim";
 inline u64 titleId = 0x00040000001B5000ull;
@@ -58,10 +59,22 @@ struct Hook {
     Hook &SetFlags(u32 f) { flags = f; return *this; }
     HookResult Enable() { enabled = sim::hookResult == 0; sim::hookTarget = target; sim::hookFlags = flags; return (HookResult)sim::hookResult; }
 };
+// Keyboard: the test sets the value typed, or cancels.
+struct Keyboard {
+    std::string title;
+    explicit Keyboard(const std::string &t) : title(t) {}
+    void IsHexadecimal(bool) {}
+    int Open(u32 &out) { sim::kbOpened++; sim::kbTitle = title; if (sim::kbCancel) return -1; out = sim::kbValue; return 0; }
+};
 struct Process {
     static bool Read32(u32 a, u32 &v) {
         for (const sim::Region &r : sim::regions)
             if (r.perm && a >= r.base && (u64)a + 4 <= (u64)r.base + r.size) { std::memcpy(&v, r.ptr + (a - r.base), 4); return true; }
+        return false;
+    }
+    static bool Read8(u32 a, u8 &v) {
+        for (const sim::Region &r : sim::regions)
+            if (r.perm && a >= r.base && (u64)a + 1 <= (u64)r.base + r.size) { v = r.ptr[a - r.base]; return true; }
         return false;
     }
     static bool Read16(u32 a, u16 &v) {

@@ -98,6 +98,7 @@ static void Boot()
     g_timing = { kTimingMagic, 0, 0, 0 };
     g_scanning = false; g_badgeHidden = false;
     g_ptmTried = false; g_ptmOk = false; g_batteryLow = false; g_lastBatteryMs = 0;
+    g_numScanning = false; g_nNum = 0; g_numRounds = 0; g_numFull = false;
     g_stage = Stage::Run; g_frames = 0; g_nag = 0; g_comboHeld = false; g_lastSeen = Mon::Empty;
     sim::notes.clear(); sim::resetPresses = 0;
     CTRPluginFramework::main();
@@ -141,6 +142,7 @@ static int g_fail = 0;
 static void Check(bool ok, const char *what) { std::cout << (ok ? "  ok   " : "  FAIL ") << what << "\n"; if (!ok) { g_fail++; Dump(); } }
 
 static const u32 TOGGLE = Key::L | Key::DPadDown, UNLOCK = Key::L | Key::DPadUp;
+static const u32 SCAN = Key::L | Key::DPadLeft;
 
 // ---------------------------------------------------------------- config parser
 static void TestParser()
@@ -684,6 +686,37 @@ int main()
               "chain mode pauses the hunt and keeps it");
         Press(TOGGLE);
         Check(!g_state.active && Saw("the overlay isn't built yet"), "chain mode: L+Down doesn't hunt");
+    }
+
+    std::cout << "number search\n";
+    {
+        u8 *m = sim::Map(0x08400000, 0x1000);
+        u8 *lo = sim::Map(0x00500000, 0x1000);
+        const u32 A = 0x08400123, B = 0x08400777, C = 0x00500010, W = 0x08400200;
+        auto set8 = [&](u32 a, u8 v) { if (a >= 0x08400000) m[a - 0x08400000] = v; else lo[a - 0x00500000] = v; };
+        auto has = [&](u32 a) { for (u32 i = 0; i < g_nNum; i++) if (g_numHit[i] == a) return true; return false; };
+        auto finish = [&]() { for (int i = 0; i < 4000 && g_numScanning; i++) Frame(); };
+        Wipe(); WriteIni("mode = chain\nchain = fishing\n"); Boot();
+        set8(A, 37); set8(B, 37); set8(C, 37);      // the real counter is A; B and C are decoys
+        sim::kbCancel = false; sim::kbValue = 37; Press(SCAN); finish();
+        Check(!g_numScanning && has(A) && has(B) && has(C) && g_numWidth == 1 && Saw("Number search: looking for 37"),
+              "first search finds every byte holding the value, game data included");
+        set8(A, 38); set8(B, 37); set8(C, 12);
+        sim::kbValue = 38; Press(SCAN);
+        Check(g_nNum == 1 && has(A) && Saw("Number search: 1 match(es) for 38") && Saw("number 08400123"), "next search narrows to the one that changed");
+        std::string t = ReadFile(g_dir + "/autoshinyhunter_numbers.txt");
+        Check(t.find("08400123") != std::string::npos && t.find("round 2") != std::string::npos, "matches saved to autoshinyhunter_numbers.txt");
+        Check(sim::kbTitle.find("narrows") != std::string::npos, "keyboard says when it's narrowing");
+        sim::kbCancel = true; Press(SCAN); sim::kbCancel = false;
+        Check(g_nNum == 0 && Saw("Number search reset."), "cancelling the keyboard resets");
+        m[W - 0x08400000] = 0x2C; m[W - 0x08400000 + 1] = 0x01;   // 300 as a 2-byte value
+        sim::kbValue = 300; Press(SCAN); finish();
+        Check(g_numWidth == 2 && has(W), "values over 255 are searched as 2 bytes");
+        g_numScanning = true; g_numRange = 0; g_numAt = 0x00100000; Press(SCAN);   // a search still running
+        Check(!g_numScanning && Saw("Number search cancelled."), "L+Left during a search cancels it");
+        WriteIni(ini); Boot(); g_nNum = 0; sim::kbOpened = 0; Press(SCAN); for (int i = 0; i < 20; i++) Frame();
+        Check(sim::kbOpened == 0, "gift mode: L+Left is still the species scanner");
+        g_scanning = false;
     }
 
     std::cout << "ORAS input hook\n";
