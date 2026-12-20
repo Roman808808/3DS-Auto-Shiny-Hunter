@@ -654,7 +654,7 @@ int main()
         sim::hookResult = 0;
         sim::titleId = 0x000400000011C400ull;
         Wipe(); WriteIni("species = 380\nmode = battle\n"); Boot();
-        Check(g_inputHook == InputHook::Unknown && Saw("can't press buttons in Omega Ruby yet"), "Omega Ruby: no hook known yet");
+        Check(g_inputHook == InputHook::On && sim::hookTarget == 0x00202BEC && !Saw("Input hook"), "Omega Ruby: same hook as Alpha Sapphire");
         sim::titleId = 0x00040000001B5000ull;
         Wipe(); WriteIni(ini); Boot();
         Check(g_inputHook == InputHook::NotNeeded && !Saw("Input hook") && !Saw("press buttons"), "Gen 7: no hook needed");

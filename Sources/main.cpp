@@ -352,6 +352,9 @@ static const InputHookSite kInputHooks[] = {
     { 0x000400000011C500ull, 0x00202BEC,   // Alpha Sapphire v1.4: ldr r0, [r4] ... str r0, [r4, #8]
       { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
         0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 } },
+    { 0x000400000011C400ull, 0x00202BEC,   // Omega Ruby v1.4: same code at the same address
+      { 0xE5940000, 0xE3C00A02, 0xE5840000, 0xE5951008, 0xE0202001,
+        0xE1C21001, 0xE5841004, 0xE5951008, 0xE1C10000, 0xE5840008 } },
 };
 enum class InputHook { NotNeeded, Unknown, Mismatch, Failed, On };
 static InputHook    g_inputHook = InputHook::NotNeeded;
