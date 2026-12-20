@@ -997,7 +997,8 @@ static void LockShiny(const pk7::BlockA &a, u32 ec)
 }
 static void BeginReset(void) { g_stage = Stage::Reset; g_frames = 0; }
 
-// L+Select: where the hunt stands. Odds from shiny_odds, else the default for the mode.
+// L+Select: where the hunt stands. Odds from the mode and shiny_charm: 1/4096 per reset, three
+// rolls (about 1/1366) for battle mode with the Charm; gifts don't get the Charm.
 static void ShowStatus(void)
 {
     if (!g_state.resets && !g_state.active)
@@ -1006,10 +1007,12 @@ static void ShowStatus(void)
                              : std::string("No hunt yet."));
         return;
     }
-    u32 n = g_cfg.shinyOdds ? g_cfg.shinyOdds : hunt::DefaultShinyOdds(g_cfg.battle, g_game ? g_game->gen : 7);
-    const char *src = g_cfg.shinyOdds ? "shiny_odds" : g_cfg.battle ? "battle mode" : "gift mode";
+    u32 rolls = hunt::HuntRolls(g_cfg.battle, g_cfg.shinyCharm);
+    double missOne = rolls * std::log1p(-1.0 / 4096.0);   // log of one reset's chance to miss
+    u32 n = (u32)(1.0 / (1.0 - std::exp(missOne)) + 0.5);
+    const char *src = g_cfg.battle ? (g_cfg.shinyCharm ? "battle, Charm" : "battle") : "gift";
     u32 r = g_state.resets;
-    double miss = n > 1 ? std::log1p(-1.0 / n) : -1e9;   // log of one reset's chance to miss
+    double miss = missOne;
     u32 pct = (u32)((1.0 - std::exp(miss * r)) * 100.0);
     if (pct > 99 && n > 1) pct = 99;
     u32 half = n > 1 ? (u32)std::ceil(std::log(0.5) / miss) : 1;

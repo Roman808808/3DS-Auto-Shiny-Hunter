@@ -25,7 +25,7 @@ species     = 41       ; DexNav only (search level is per species)
 
 - `chain = auto`: SOS in Sun/Moon and USUM; in ORAS whichever chain is running (fishing or DexNav).
 - `species` is only read for DexNav; `chain = dexnav` without it is an error.
-- `shiny_charm` only changes the odds shown. The hunter keeps using `shiny_odds`.
+- `shiny_charm` only changes the odds shown. It's shared with the hunter's L+Select status (battle mode: 3 rolls).
 
 ## Controls
 

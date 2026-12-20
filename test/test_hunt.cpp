@@ -491,7 +491,7 @@ int main()
         Check(g_state.resets == 3 && g_state.huntSecs == 58 && g_state.timedResets == 2, "reset time from the clock, long gaps skipped");
         Press(STATUS);
         Check(Saw("Resets 3 (this session 3)") && Saw("29.0 s/reset, 0h 00m hunting"), "status: resets, rate, time");
-        Check(Saw("0% by now, 50% by 2,842 (1/4096, gift mode)"), "status: odds from the mode default");
+        Check(Saw("0% by now, 50% by 2,842 (1/4096, gift)"), "status: gift odds");
         Press(TOGGLE);
         Check(!g_state.active && Saw("Session: 3 resets, 0h 00m, 29.0 s/reset"), "summary when stopped with L+Down");
         Press(TOGGLE);
@@ -503,16 +503,20 @@ int main()
         Press(UNLOCK);
         g_state.resets = 9000; g_state.sessionStart = 0; g_state.huntSecs = 255600; g_state.timedResets = 9000;
         Press(STATUS);
-        Check(Saw("Resets 9,000 (this session 9,000)") && Saw("28.4 s/reset, 71h 00m hunting") && Saw("88% by now, 50% by 11,839 (1/4096, gift mode)"), "status with big numbers");
+        Check(Saw("Resets 9,000 (this session 9,000)") && Saw("28.4 s/reset, 71h 00m hunting") && Saw("88% by now, 50% by 11,839 (1/4096, gift)"), "status with big numbers");
 
-        Wipe(); WriteIni(ini + "shiny_odds = 1/1365\n"); FreshParty(5); Boot(); Press(TOGGLE); Press(STATUS);
-        Check(Saw("0% by now, 50% by 946 (1/1365, shiny_odds)"), "shiny_odds used by the status");
+        Wipe(); WriteIni(ini + "shiny_charm = yes\n"); FreshParty(5); Boot(); Press(TOGGLE); Press(STATUS);
+        Check(Saw("0% by now, 50% by 2,839 (1/4096, gift)"), "Shiny Charm doesn't change gift odds");
         Press(TOGGLE);
+        Check(hunt::HuntRolls(true, true) == 3 && hunt::HuntRolls(true, false) == 1 && hunt::HuntRolls(false, true) == 1,
+              "Charm: 3 rolls in battle mode only");
         hunt::Config c;
-        Check(hunt::ParseConfig("species = 1\nshiny_odds = 4096\n", c).Ok() && c.shinyOdds == 4096, "shiny_odds = 4096");
-        Check(hunt::ParseConfig("species = 1\nshiny_odds =\n", c).Ok() && c.shinyOdds == 0, "blank shiny_odds = mode default");
-        Check(!hunt::ParseConfig("species = 1\nshiny_odds = 0\n", c).Ok() && !hunt::ParseConfig("species = 1\nshiny_odds = 1/x\n", c).Ok(),
-              "bad shiny_odds rejected");
+        auto pr = hunt::ParseConfig("species = 1\nshiny_odds = 4096\n", c);
+        Check(pr.Ok() && !pr.warnings.empty() && pr.warnings[0].find("replaced by shiny_charm") != std::string::npos,
+              "old shiny_odds line: notice, not an error");
+        Wipe(); WriteIni("species = 795\nmode = battle\nshiny_charm = yes\n"); Boot();
+        g_state.resets = 1000; g_state.sessionStart = 0; Press(STATUS);
+        Check(Saw("51% by now, 50% by 1,947 (1/1366, battle, Charm)"), "battle mode with the Charm: 3 rolls (1/1366)");
     }
 
     std::cout << "battery guard\n";

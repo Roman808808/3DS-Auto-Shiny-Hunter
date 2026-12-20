@@ -4,6 +4,12 @@
 
 ### Added (plugin)
 - Egg mode (`mode = egg`): lists the eggs in your party with their ESV (the egg's PSV), and marks the ones that hatch shiny for you. Your TSV is read from the eggs, or from `tsv`. L+Down lists them; with `egg_auto` (on by default) a new egg is listed as soon as it joins the party. The list is saved to `autoshinyhunter_eggs.txt`. Works in Sun/Moon, Ultra Sun/Ultra Moon and Omega Ruby/Alpha Sapphire.
+- `shiny_charm` now applies to every mode's odds: L+Select shows 1/1366 in battle mode with the Charm (three rolls), 1/4096 for gifts (the Charm doesn't apply to them), and the chain overlay adds its extra attempts.
+
+### Removed
+- `shiny_odds` (added in 2.0.0): replaced by `shiny_charm`. An old `shiny_odds` line is ignored with a notice at launch, not an error.
+
+### Added (plugin, continued)
 - `battery_guard` setting (default `yes`): `no` turns off the battery guard.
 - `esv_watch`: up to 8 other TSVs; eggs that hatch shiny for them are flagged (for trading).
 - Egg mode pauses a running hunt without touching its reset count, time or shiny lock.

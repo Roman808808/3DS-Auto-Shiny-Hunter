@@ -33,13 +33,12 @@ struct Config
     // mode = chain (3.0.0, in progress): overlay for chain fishing (Gen 6), DexNav (ORAS), SOS (Gen 7)
     bool     chain = false;
     uint8_t  chainType = 0;           // chain: 0 auto, 1 fishing, 2 dexnav, 3 sos
-    bool     shinyCharm = false;      // shiny_charm: add the Charm's rolls to the odds shown
+    bool     shinyCharm = false;      // shiny_charm: you have the Shiny Charm (battle and chain odds; gifts unaffected)
     uint32_t chainAddress = 0;        // chain_address: the game's chain counter, for versions without one built in
     uint32_t stopAfter = 0;           // stop the hunt after this many resets in one session; 0 = never
     bool     shinyReminder = true;    // repeat the "save your game" reminder every 30 s
     bool     batteryGuard = true;     // battery_guard: stop the hunt on a low battery that isn't charging
     uint32_t battleAddress = 0;       // optional: one battle copy to watch instead of the built-in list
-    uint32_t shinyOdds = 0;           // 1 in N, for the status combo only; 0 = default for the mode
 };
 
 struct ParseResult
@@ -202,14 +201,8 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         {
             if (!ToBool(lval, cfg.batteryGuard)) bad("yes or no");
         }
-        else if (key == "shiny_odds")
-        {
-            std::string n = lval.compare(0, 2, "1/") == 0 ? Trim(lval.substr(2)) : lval;
-            uint32_t o = 0;
-            if (val.empty() || lval == "none" || lval == "auto") cfg.shinyOdds = 0;
-            else if (!ToU32(n, o) || o < 1 || o > 65535) bad("blank, or the shiny odds as 4096 or 1/4096 (1 to 65535)");
-            else cfg.shinyOdds = o;
-        }
+        else if (key == "shiny_odds")   // replaced by shiny_charm in 3.0.0
+            r.warnings.push_back(Line(n) + "shiny_odds was replaced by shiny_charm; ignored");
         else if (key == "esv_watch")
         {
             cfg.nEsvWatch = 0;
@@ -349,10 +342,9 @@ static const Locked kShinyLocked6[] = {
     { 382, "Kyogre" },   { 383, "Groudon" },  { 384, "Rayquaza" }, { 386, "Deoxys" },
 };
 
-// Shiny odds (1 in N) the status combo assumes when shiny_odds is blank. Gifts never get the
-// Shiny Charm; for static battles the plugin can't tell if the player has it, so both are the
-// base odds of the supported games (Gen 6 and 7).
-inline uint32_t DefaultShinyOdds(bool battle, uint8_t gen = 7) { (void)battle; (void)gen; return 4096; }
+// Shiny rolls per reset for the hunter's odds. The Shiny Charm adds two rolls to static
+// encounters (battle mode) but has no effect on gifts (Bulbapedia, "Shiny Charm").
+inline uint32_t HuntRolls(bool battle, bool charm) { return battle && charm ? 3 : 1; }
 
 // X / Y. Smogon's X/Y legendary guide: every legendary in X and Y is shiny-locked
 // (Xerneas, Yveltal, Zygarde, Mewtwo, Articuno, Zapdos, Moltres); Bulbapedia and TCRF agree for

@@ -85,6 +85,7 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 | `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
+| `shiny_charm` | `no` | `yes` if you have the Shiny Charm. The odds shown follow the mode: battle mode 1/1366 (gifts stay 1/4096; the Charm doesn't apply to them), and the extra attempts in chain mode |
 
 **Egg and chain mode**
 
@@ -93,14 +94,12 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 | `esv_watch` | off | Egg mode: up to 8 more TSVs (0–4095), comma-separated. Eggs that hatch shiny for them are flagged |
 | `egg_auto` | `yes` | Egg mode: `no` only lists eggs when you press L + D-Pad Down |
 | `chain` | `auto` | Chain mode: `auto`, `fishing` or `dexnav` |
-| `shiny_charm` | `no` | Chain mode: `yes` counts the Shiny Charm's extra attempts in the odds shown |
 
 **Advanced, rarely needed**
 
 | Key | Default | Meaning |
 |---|---|---|
 | `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
-| `shiny_odds` | blank | Odds the L + Select status uses, as `4096` or `1/4096`. Blank uses 1/4096 (gifts never get the Shiny Charm) |
 | `timeout_seconds` | `45` | How long a run may take before it counts as stuck. The plugin also learns your usual time |
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops |
 | `shiny_badge` | `yes` | `no` keeps the SHINY! badge hidden (L + D-Pad Right still shows it) |
