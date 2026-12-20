@@ -23,6 +23,8 @@
 ### Added
 - `examples/wormhole-legendary.ini` for Ultra Wormhole legendaries, with every version exclusive's dex number.
 - README: how to hunt wormhole legendaries (Circle Pad held with a rubber band), a Troubleshooting row for it, and how to confirm a preview address.
+- README: Omega Ruby and Alpha Sapphire in the intro, Status table and install paths (X/Y listed as not supported yet); L+Select and `shiny_odds`; the battery guard; Troubleshooting rows for the input-hook version message and the battery stop.
+- Every example .ini has a commented `shiny_odds` line.
 
 ## 1.2.2 (2026-12-09)
 
