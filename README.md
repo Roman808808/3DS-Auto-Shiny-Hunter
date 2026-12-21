@@ -52,17 +52,21 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
 1. Set `mode = battle` and `species`. `tsv` is optional: the plugin reads your TSV from the encounter itself.
 2. Save facing the encounter, load the save, and press **L + D-Pad Down**.
 
-**Checking eggs** (`mode = egg`, all eight games, Masuda method included): no hunting. Each egg is listed with its ESV as soon as it joins your party, and **L + D-Pad Down** lists them all again. An egg hatches shiny for the trainer whose TSV equals its ESV, so `- SHINY for you` marks yours. `esv_watch` flags eggs for other TSVs, such as friends you trade with. The list is also saved to `autoshinyhunter_eggs.txt`. A hunt you were running is paused, with its count kept; set `mode` back and press L + D-Pad Down to resume. See `examples/eggs.ini`.
-
-**Chain fishing** (`mode = chain`, X, Y, Omega Ruby and Alpha Sapphire): no hunting. **L + D-Pad Down** shows `Fishing chain N - 1/odds` on the top screen, **L + Select** shows the chain, your best this session and the odds, and a broken chain is reported. Set `shiny_charm = yes` if you have it. Running from or catching the Pokémon keeps the chain; moving or a missed hook breaks it. Pressing L + D-Pad Left turns your character, so use the combos during the battle. See `examples/chain-fishing.ini`.
-
-**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
-
 **Wormhole legendaries** only appear once you step onto a spot, and the plugin can't walk: Gen 7 only moves with the Circle Pad, which a plugin can't press. Save one step before the spot and hold the Circle Pad toward it with a rubber band; the plugin does the rest. Take the band off before catching. See `examples/wormhole-legendary.ini`.
 
 It then resets until a shiny appears, showing `Reset N - not shiny` each time. On a shiny it stops all input, shows a **SHINY!** badge and reminds you to save every 30 seconds. Each shiny is logged in `/luma/plugins/completed_hunts_log.txt`.
 
 Battle mode never resets without having seen the encounter: if no battle starts in time, it stops and says why.
+
+### Modes that don't hunt
+
+These only read memory and never press buttons. A hunt you were running is paused with its count kept; set `mode` back and press L + D-Pad Down to resume. A shiny lock from that hunt stays on (with its reminder) but doesn't get in the way.
+
+**Checking eggs** (`mode = egg`, all eight games, Masuda method included): each egg is listed with its ESV as soon as it joins your party, and **L + D-Pad Down** lists them all again. An egg hatches shiny for the trainer whose TSV equals its ESV, so `- SHINY for you` marks yours. `esv_watch` flags eggs for other TSVs, such as friends you trade with. The list is also saved to `autoshinyhunter_eggs.txt`. See `examples/eggs.ini`.
+
+**Chain fishing** (`mode = chain`, X, Y, Omega Ruby and Alpha Sapphire): **L + D-Pad Down** shows `Fishing chain N - 1/odds` on the top screen, **L + Select** shows the chain, your best this session and the odds, and a broken chain is reported. Set `shiny_charm = yes` if you have it. Running from or catching the Pokémon keeps the chain; moving or a missed hook breaks it. In X, Y, Omega Ruby and Alpha Sapphire the D-Pad also walks, so the L + D-Pad combos turn or step your character; use them during the battle (L + Select is safe anywhere). See `examples/chain-fishing.ini`.
+
+**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
 
 ## Controls
 
@@ -71,10 +75,10 @@ Battle mode never resets without having seen the encounter: if no battle starts 
 | Combo | Gift / battle mode | Egg mode | Chain mode |
 |---|---|---|---|
 | L + D-Pad Down | Start / stop the hunt (kill switch) | List the eggs in your party | Show / hide the overlay |
-| L + Select | Status: resets, seconds per reset, time hunting, and the odds so far | | Chain, best chain this session, odds |
-| L + D-Pad Left | Scan memory for the target species (hunt must be stopped) | | Number search, to find a chain counter (see [`docs/chain-mode.md`](docs/chain-mode.md)) |
-| L + D-Pad Up | Clear the "shiny found" lock | | |
-| L + D-Pad Right | Hide / show the SHINY! badge | | |
+| L + Select | Status: resets, seconds per reset, time hunting, and the odds so far | Status of the paused hunt | Chain, best chain this session, odds |
+| L + D-Pad Left | Scan memory for the target species (hunt must be stopped) | Not used | Number search, to find a chain counter (see [`docs/chain-mode.md`](docs/chain-mode.md)) |
+| L + D-Pad Up | Clear the "shiny found" lock | Same | Same |
+| L + D-Pad Right | Hide / show the SHINY! badge | Same | Same |
 
 While a hunt runs, the plugin checks the battery about once a minute (`battery_guard`). If it's low and not charging, the hunt stops. If a shiny is waiting to be saved, the reminder tells you to save now.
 
@@ -101,7 +105,7 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 |---|---|---|
 | `esv_watch` | off | Egg mode: up to 8 more TSVs (0–4095), comma-separated. Eggs that hatch shiny for them are flagged |
 | `egg_auto` | `yes` | Egg mode: `no` only lists eggs when you press L + D-Pad Down |
-| `chain` | `auto` | Chain mode: `auto`, `fishing` or `dexnav` |
+| `chain` | `auto` | Chain mode: `auto`, `fishing` or `dexnav` (`sos` is accepted, but not built yet) |
 
 **Advanced, rarely needed**
 
@@ -123,7 +127,7 @@ Changing `species` starts a new reset count. A shiny lock is never cleared autom
 
 ## Finding addresses with the scanner
 
-With the hunt stopped, **L + D-Pad Left** scans memory for `species` and lists every copy found, with its PID and TSV. Results are also saved to `autoshinyhunter_scan.txt` in the game's plugin folder. Scans take up to a few minutes; wait for "Scan done".
+In gift or battle mode, with the hunt stopped, **L + D-Pad Left** scans memory for `species` and lists every copy found, with its PID and TSV. Results are also saved to `autoshinyhunter_scan.txt` in the game's plugin folder. Scans take up to a few minutes; wait for "Scan done".
 
 - **Preview address:** scan while the gift is on screen, before it joins the party. Reset and scan again. An address that appears both times with a different PID, isn't a party slot and shows your TSV goes in `preview_address`. It differs per gift. To be sure, check its PID matches the party slot's once the gift joins your party.
 - **Party address** (if the start check says "No Pokemon in party slot 1"): set `species` to your lead Pokémon and scan. Move it to slot 2 without saving and scan again. The address that moved is `party_address`, and the distance it moved is `party_stride`.
@@ -148,7 +152,7 @@ Please open an issue with any addresses you find, so they can be built in.
 | `Shiny lock is on. L+Up clears it.` | Save your game, then press L + D-Pad Up to hunt again |
 | `Input hook doesn't match this version of ...` | Install the game's latest update (Omega Ruby / Alpha Sapphire v1.4, X / Y v1.5), then restart the game |
 | `Battery low - hunt stopped.` | Plug the 3DS in, then press L + D-Pad Down to carry on |
-| `Egg mode needs this game's party address` | This game or version has no built-in party address. Find one with [the scanner](#finding-addresses-with-the-scanner) and set `party_address` |
+| `Egg mode needs this game's party address` | This game or version has no built-in party address. Switch to `mode = gift`, find it with [the scanner](#finding-addresses-with-the-scanner), set `party_address`, then switch back |
 | `Chain mode: SOS chains aren't supported yet.` | SOS isn't built yet. In Sun/Moon and USUM, `chain = auto` means SOS, so there's nothing to show there for now |
 
 ## Building from source

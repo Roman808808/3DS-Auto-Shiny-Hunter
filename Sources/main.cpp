@@ -1247,8 +1247,10 @@ static void HuntCallback(void)
     if (g_scanning) { ScanStep(); return; }
     BatteryCheck();
 
-    if (g_cfg.egg && !g_state.found) { EggTick(); return; }
-    if (g_cfg.chain && !g_state.found) { if (g_numScanning) NumScanStep(); ChainTick(); return; }
+    // Egg and chain modes keep working while a shiny lock from a hunt is on; the reminder still runs.
+    if (g_cfg.egg) EggTick();
+    else if (g_cfg.chain) { if (g_numScanning) NumScanStep(); ChainTick(); }
+    if (NoHuntMode() && !g_state.found) return;
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
@@ -1358,8 +1360,9 @@ int main(void)
     }
 
     PluginMenu *menu = new PluginMenu("Auto Shiny Hunter", 1, 0, 0,
-        "Soft-reset hunts for gifts and static encounters. Settings: autoshinyhunter.ini.\n"
-        "L+Down: start/stop. L+Select: status. L+Left: scan. L+Up: clear lock. L+Right: hide badge.");
+        "Soft-reset hunts for gifts and static encounters, plus egg and chain modes. Settings: autoshinyhunter.ini.\n"
+        "L+Down: start/stop (egg: list eggs, chain: overlay). L+Select: status. L+Left: scan (chain: number search).\n"
+        "L+Up: clear lock. L+Right: hide badge.");
     menu->SynchronizeWithFrame(true);
     menu->Callback(HuntCallback);
     OSD::Run(ShinyBadge);

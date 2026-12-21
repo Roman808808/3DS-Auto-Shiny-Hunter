@@ -1,6 +1,6 @@
 # Chain mode (3.0.0, in progress)
 
-Working notes for `mode = chain`. Edit freely; this file is the plan, not user documentation.
+Working notes for `mode = chain`. The README covers using it; this file is the plan and the details (the number search steps below are linked from the README).
 
 ## Status
 
