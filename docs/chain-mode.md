@@ -9,9 +9,10 @@ Working notes for `mode = chain`. Edit freely; this file is the plan, not user d
 | `.ini` settings (`mode = chain`, `chain`, `shiny_charm`, `chain_address`) | Parsed and tested |
 | Pausing a running hunt in chain mode | Done (same as egg mode) |
 | Number search (L+Left) | Built; used on X to find the chain fishing counter |
-| Overlay (L+Down) and chain status (L+Select) | Built for chain fishing; needs a run on the console |
+| Overlay (L+Down) and chain status (L+Select) | Chain fishing: built and tested on hardware in X and Alpha Sapphire |
 | Built-in counter addresses | Chain fishing (1 byte): X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same). DexNav (ORAS): chain 0x08D3B57C (1 byte), search levels at 0x08C82668 + 2 x dex (u16, live). SOS: not found yet |
-| DexNav overlay | Built: follows the species whose search level just went up; checked against Serebii's table |
+| DexNav overlay | Built: follows the species whose search level just went up; odds checked against Serebii's table. Not tested on hardware yet |
+| SOS overlay | Not built; the counter isn't found yet |
 
 ## Settings
 
@@ -19,12 +20,12 @@ Working notes for `mode = chain`. Edit freely; this file is the plan, not user d
 mode        = chain
 chain       = auto     ; auto, fishing, dexnav or sos
 shiny_charm = no       ; adds the Charm's rolls to the odds shown
-species     = 41       ; DexNav only (search level is per species)
+species     = none     ; optional, DexNav only: the species to show before the first encounter
 ; chain_address = 0x00000000   ; for versions without a built-in counter address
 ```
 
 - `chain = auto`: SOS in Sun/Moon and USUM; in ORAS whichever chain is running (fishing or DexNav).
-- `species` is only read for DexNav; `chain = dexnav` without it is an error.
+- `species` is optional and only read for DexNav: the overlay shows it until the first DexNav encounter, then follows whichever species' search level goes up.
 - `shiny_charm` only changes the odds shown. It's shared with the hunter's L+Select status (battle mode: 3 rolls).
 
 ## Controls
@@ -55,6 +56,7 @@ Odds shown = 1 - (4095/4096)^rolls, written as 1/N.
 
 ## Open questions
 
-- Do the counters stay at one address, or move between areas/battles? (SOS likely lives in battle memory.)
-- Are they stored as u8, u16 or u32?
-- X/Y: needs its own addresses once X/Y support lands.
+- SOS: where the counter lives (likely battle memory), and whether it stays at one address between battles.
+- Omega Ruby and Y: the fishing (and, for Omega Ruby, DexNav) addresses are assumed to match Alpha Sapphire and X; not confirmed yet.
+
+Answered: the fishing and DexNav counters are 1 byte and stay at one address between areas and battles.

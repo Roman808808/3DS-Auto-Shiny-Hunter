@@ -1,6 +1,8 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
+A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire** (X and Y in progress) until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
+
+It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing or DexNav odds on screen.
 
 - Mashes A through the dialogue, checks the Pokémon before every button press, and soft-resets if it isn't shiny.
 - Picks up again by itself after every reset, and retries a reset until it takes.
@@ -17,7 +19,11 @@ A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Poké
 | Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
 | Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
 | X / Y | In progress for 3.0.0 (v1.5): party address and input hook found in X, not yet tested in a hunt. Every legendary is shiny-locked there, so gift mode only |
-| Wild encounters (SOS, random) | Not supported |
+| Egg mode (ESVs) | All eight games. Not yet tested on hardware |
+| Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
+| Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Counters found in Alpha Sapphire; the overlay isn't tested on hardware yet |
+| Chain mode: SOS | Not built yet |
+| Random wild encounters | Not supported |
 
 ## Install
 
@@ -46,7 +52,7 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
 1. Set `mode = battle` and `species`. `tsv` is optional: the plugin reads your TSV from the encounter itself.
 2. Save facing the encounter, load the save, and press **L + D-Pad Down**.
 
-**Checking eggs** (`mode = egg`): no hunting. Each egg is listed with its ESV as soon as it joins your party, and **L + D-Pad Down** lists them all again. An egg hatches shiny for the trainer whose TSV equals its ESV, so `- SHINY for you` marks yours. `esv_watch` flags eggs for other TSVs, such as friends you trade with. The list is also saved to `autoshinyhunter_eggs.txt`. A hunt you were running is paused, with its count kept; set `mode` back and press L + D-Pad Down to resume. See `examples/eggs.ini`.
+**Checking eggs** (`mode = egg`, all eight games, Masuda method included): no hunting. Each egg is listed with its ESV as soon as it joins your party, and **L + D-Pad Down** lists them all again. An egg hatches shiny for the trainer whose TSV equals its ESV, so `- SHINY for you` marks yours. `esv_watch` flags eggs for other TSVs, such as friends you trade with. The list is also saved to `autoshinyhunter_eggs.txt`. A hunt you were running is paused, with its count kept; set `mode` back and press L + D-Pad Down to resume. See `examples/eggs.ini`.
 
 **Chain fishing** (`mode = chain`, X, Y, Omega Ruby and Alpha Sapphire): no hunting. **L + D-Pad Down** shows `Fishing chain N - 1/odds` on the top screen, **L + Select** shows the chain, your best this session and the odds, and a broken chain is reported. Set `shiny_charm = yes` if you have it. Running from or catching the Pokémon keeps the chain; moving or a missed hook breaks it. Pressing L + D-Pad Left turns your character, so use the combos during the battle. See `examples/chain-fishing.ini`.
 
@@ -62,13 +68,15 @@ Battle mode never resets without having seen the encounter: if no battle starts 
 
 | Combo | Action |
 |---|---|
-| L + D-Pad Down | Start / stop the hunt (kill switch). Egg mode: list the eggs in your party |
-| L + D-Pad Up | Clear the "shiny found" lock |
-| L + D-Pad Right | Hide / show the SHINY! badge |
-| L + Select | Status: resets, seconds per reset, time hunting, and the odds so far |
-| L + D-Pad Left | Scan memory for the target species (hunt must be stopped) |
+| Combo | Gift / battle mode | Egg mode | Chain mode |
+|---|---|---|---|
+| L + D-Pad Down | Start / stop the hunt (kill switch) | List the eggs in your party | Show / hide the overlay |
+| L + Select | Status: resets, seconds per reset, time hunting, and the odds so far | | Chain, best chain this session, odds |
+| L + D-Pad Left | Scan memory for the target species (hunt must be stopped) | | Number search, to find a chain counter (see [`docs/chain-mode.md`](docs/chain-mode.md)) |
+| L + D-Pad Up | Clear the "shiny found" lock | | |
+| L + D-Pad Right | Hide / show the SHINY! badge | | |
 
-While a hunt runs, the plugin checks the battery about once a minute. If it's low and not charging, the hunt stops. If a shiny is waiting to be saved, the reminder tells you to save now.
+While a hunt runs, the plugin checks the battery about once a minute (`battery_guard`). If it's low and not charging, the hunt stops. If a shiny is waiting to be saved, the reminder tells you to save now.
 
 ## Settings
 
@@ -140,6 +148,8 @@ Please open an issue with any addresses you find, so they can be built in.
 | `Shiny lock is on. L+Up clears it.` | Save your game, then press L + D-Pad Up to hunt again |
 | `Input hook doesn't match this version of ...` | Install the game's latest update (Omega Ruby / Alpha Sapphire v1.4, X / Y v1.5), then restart the game |
 | `Battery low - hunt stopped.` | Plug the 3DS in, then press L + D-Pad Down to carry on |
+| `Egg mode needs this game's party address` | This game or version has no built-in party address. Find one with [the scanner](#finding-addresses-with-the-scanner) and set `party_address` |
+| `Chain mode: SOS chains aren't supported yet.` | SOS isn't built yet. In Sun/Moon and USUM, `chain = auto` means SOS, so there's nothing to show there for now |
 
 ## Building from source
 
