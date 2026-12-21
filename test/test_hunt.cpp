@@ -107,7 +107,7 @@ static void Boot()
     CTRPluginFramework::main();
 }
 static void Frame(u32 keys = 0) { sim::keysDown = keys; sim::injected = 0; sim::callback(); }
-static void Press(u32 combo) { Frame(combo); Frame(0); }
+static void Press(u32 combo) { for (u32 i = 0; i < kComboDelayFrames; i++) Frame(combo); Frame(0); }
 // A long message arrives as two notifications ("... -" then "- ..."); rejoin such pairs to search it whole.
 static bool Joins(const std::string &a, const std::string &b)
 {
@@ -194,7 +194,8 @@ static void TestParser()
     Check(hunt::ShinyLockedName(382, 1) && hunt::ShinyLockedName(252, 1) && !hunt::ShinyLockedName(785, 1)
           && !hunt::ShinyLockedName(377, 1) && !hunt::ShinyLockedName(380, 1) && !hunt::ShinyLockedName(382, 0), "ORAS lock list");
     Check(hunt::ShinyLockedName(716, 2) && hunt::ShinyLockedName(150, 2) && hunt::ShinyLockedName(144, 2)
-          && !hunt::ShinyLockedName(150, 1) && !hunt::ShinyLockedName(142, 2), "X/Y lock list");
+          && hunt::ShinyLockedName(448, 2) && !hunt::ShinyLockedName(448, 1)
+          && !hunt::ShinyLockedName(150, 1) && !hunt::ShinyLockedName(142, 2), "X/Y lock list (Korrina's Lucario included)");
 }
 
 // Runs frames until the game would reset (plugin presses the reset combo) or `limit` frames pass.
@@ -401,6 +402,25 @@ int main()
     sim::injectCount = 0;
     for (int i = 0; i < 300; i++) Frame();
     Check(!g_state.active && sim::injectCount == 0 && Saw("Hunt stopped"), "L+Down stops all input");
+
+    std::cout << "combo timing and Rosalina's menu combo\n";
+    {
+        Wipe(); WriteIni(ini); FreshParty(5); Boot();
+        for (u32 i = 1; i < kComboDelayFrames; i++) Frame(TOGGLE);
+        Frame();
+        Check(!g_state.active, "a combo released before the delay does nothing");
+        Press(TOGGLE | Key::Select);
+        Check(!g_state.active && !Saw("Hunt started"), "Rosalina's L+Down+Select doesn't start the hunt");
+        Frame(TOGGLE); Frame(TOGGLE); Frame(TOGGLE | Key::Select);
+        for (u32 i = 0; i < kComboDelayFrames; i++) Frame(TOGGLE | Key::Select);
+        Frame(TOGGLE); Frame(TOGGLE); Frame(TOGGLE); Frame(TOGGLE); Frame(TOGGLE); Frame();
+        Check(!g_state.active, "L+Down first, then Select: ignored until every key is released");
+        Press(Key::L | Key::Select);
+        Check(Saw("No resets yet for #772"), "L+Select alone still shows the status");
+        Press(TOGGLE);
+        Check(g_state.active && Saw("Hunt started"), "L+Down alone still starts the hunt");
+        Press(TOGGLE);
+    }
 
     std::cout << "stop_after\n";
     Wipe(); WriteIni(ini + "stop_after = 2\n"); FreshParty(5); Boot(); Press(TOGGLE);
@@ -729,7 +749,8 @@ int main()
         m[W - 0x08400000] = 0x2C; m[W - 0x08400000 + 1] = 0x01;   // 300 as a 2-byte value
         sim::kbValue = 300; Press(SCAN); finish();
         Check(g_numWidth == 2 && has(W), "values over 255 are searched as 2 bytes");
-        g_numScanning = true; g_numRange = 0; g_numAt = 0x00100000; Press(SCAN);   // a search still running
+        for (u32 i = 1; i < kComboDelayFrames; i++) Frame(SCAN);
+        g_numScanning = true; g_numRange = 0; g_numAt = 0x00100000; Frame(SCAN); Frame();   // a search still running
         Check(!g_numScanning && Saw("Number search cancelled."), "L+Left during a search cancels it");
         WriteIni(ini); Boot(); g_nNum = 0; sim::kbOpened = 0; Press(SCAN); for (int i = 0; i < 20; i++) Frame();
         Check(sim::kbOpened == 0, "gift mode: L+Left is still the species scanner");
@@ -749,17 +770,17 @@ int main()
         auto overlayText = [&]() { sim::drawn.clear(); bool d = sim::osds.size() > 1 && sim::osds[1](top); return d ? (sim::drawn.empty() ? std::string("?") : sim::drawn.back()) : std::string(); };
         Frame(); Frame();
         Check(overlayText().empty(), "overlay starts hidden");
-        Press(TOGGLE); for (int i = 0; i < 12; i++) Frame();
+        Press(TOGGLE); for (int i = 0; i < 15; i++) Frame();
         Check(Saw("Chain overlay on.") && overlayText() == Utils::Format("Fishing chain 12 - 1/%u", (unsigned)FishingOdds(12)), "L+Down shows the chain and the odds");
-        setChain(15); for (int i = 0; i < 12; i++) Frame();
+        setChain(15); for (int i = 0; i < 15; i++) Frame();
         Check(overlayText() == Utils::Format("Fishing chain 15 - 1/%u", (unsigned)FishingOdds(15)), "overlay follows the counter");
         g_state.found = 1;
-        setChain(16); for (int i = 0; i < 12; i++) Frame();
+        setChain(16); for (int i = 0; i < 15; i++) Frame();
         Check(overlayText() == Utils::Format("Fishing chain 16 - 1/%u", (unsigned)FishingOdds(16)), "overlay still follows the counter while a shiny lock is on");
         g_state.found = 0;
-        setChain(0); for (int i = 0; i < 12; i++) Frame();
+        setChain(0); for (int i = 0; i < 15; i++) Frame();
         Check(Saw("Chain broken (was 16)") && overlayText() == "Fishing chain 0 - 1/4096", "break reported, overlay back to 1/4096");
-        setChain(7); for (int i = 0; i < 12; i++) Frame();
+        setChain(7); for (int i = 0; i < 15; i++) Frame();
         Press(Key::L | Key::Select);
         Check(Saw("Fishing chain 7 (best this session 16)") && Saw("This hook: 1/") && Saw("20+: 1/100"), "L+Select: chain status with the best this session");
         Press(TOGGLE);

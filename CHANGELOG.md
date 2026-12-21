@@ -11,10 +11,11 @@
   - Chain fishing overlay (X/Y, Omega Ruby/Alpha Sapphire): L+Down shows `Fishing chain N - 1/odds`, L+Select shows the chain, the best this session and the odds, and a broken chain is reported. Odds follow Bulbapedia (1 + 2 attempts per hook up to 20). Counters found with the number search: X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same).
   - DexNav overlay (Omega Ruby/Alpha Sapphire): shows the species just encountered (whichever species' search level went up), its search level and the odds for its next encounter, e.g. `Wurmple's Odds` / `DexNav chain 23 - #265 Lv 145 - 1/1012`; flags the 50th and 100th encounters and reports a broken chain; L+Select adds the 4% boost, 50th and 100th odds. Odds reproduce Serebii's DexNav table. `chain = auto` shows DexNav while a DexNav chain runs, fishing otherwise. Counters: DexNav chain 0x08D3B57C, search levels from 0x08C82668 (2 bytes per species).
   - SOS (Sun/Moon, USUM) is still to come. The plan is in `docs/chain-mode.md`.
-- X and Y (v1.5), in progress: party address 0x08CE1CF8 (slots 0x1E4 apart), found by scanning in X; the input hook at 0x1EF54C (the same routine as ORAS, found by searching X's code for its bytes); a shiny-lock list (every X/Y legendary: Xerneas, Yveltal, Zygarde, Mewtwo and the three birds). No battle addresses: use gift mode. Y is assumed to match X; the hook's byte check confirms it at launch.
+- X and Y (v1.5), in progress: party address 0x08CE1CF8 (slots 0x1E4 apart), found by scanning in X; the input hook at 0x1EF54C (the same routine as ORAS, found by searching X's code for its bytes); a shiny-lock list (every X/Y legendary: Xerneas, Yveltal, Zygarde, Mewtwo and the three birds; plus Korrina's Lucario). No battle addresses: use gift mode. Y is assumed to match X; the hook's byte check confirms it at launch.
 - `battery_guard` setting (default `yes`): `no` turns off the battery guard.
 
 ### Changed (plugin)
+- Combos act after being held 5 frames (about a tenth of a second), and nothing fires while D-Pad Down and Select are both held. Opening the Rosalina menu (L + D-Pad Down + Select) used to also start or stop the hunt, toggle the chain overlay or list eggs.
 - `shiny_charm` applies to every mode's odds: L+Select shows 1/1366 in battle mode with the Charm (three rolls), 1/4096 for gifts (the Charm doesn't apply to them), and the chain overlay adds its extra attempts.
 - `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; chain mode only uses it as DexNav's starting species; gift and battle modes still require it.
 
@@ -23,6 +24,7 @@
 
 ### Changed
 - The default `autoshinyhunter.ini` is down to the main settings (species, mode, tsv, stop_after, shiny_charm, preview_address, plus a commented `chain` line); the examples only list what their hunt needs. Every other setting still works and is listed in the README, now grouped into Main, Egg and chain mode, and Advanced. `slot` moved to Advanced, since `auto` almost always works.
+- Troubleshooting moved out of the README into `docs/troubleshooting.md`.
 - README: the Recommended hunts section is removed (the examples folder and the Status table cover it).
 
 ### Added

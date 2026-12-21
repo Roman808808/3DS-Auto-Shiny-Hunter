@@ -928,6 +928,12 @@ enum class Stage { Run, Reset };
 static Stage g_stage = Stage::Run;
 static u32 g_frames = 0, g_nag = 0;
 static bool g_comboHeld = false;
+// A combo acts once it's been held this many frames, so a wider chord has time to finish.
+// Rosalina's menu combo (L + D-Pad Down + Select) contains L+Down and L+Select: while Down
+// and Select are both held, nothing fires until every combo key is released.
+static const u32 kComboDelayFrames = 5;
+static u32  g_comboFrames = 0;
+static bool g_comboBlocked = false;
 static Mon g_lastSeen = Mon::Empty;
 
 static void Stop(const std::string &why)
@@ -1240,9 +1246,15 @@ static void HuntCallback(void)
     bool status = Controller::IsKeysDown(kStatusCombo);
     if (toggle || unlock || alert || scan || status)
     {
-        if (!g_comboHeld) { g_comboHeld = true; OnCombo(toggle, unlock, alert, scan, status); return; }
+        if (Controller::IsKeysDown(Key::DPadDown | Key::Select)) g_comboBlocked = true;
+        if (!g_comboHeld && !g_comboBlocked && ++g_comboFrames >= kComboDelayFrames)
+        {
+            g_comboHeld = true;
+            OnCombo(toggle, unlock, alert, scan, status);
+            return;
+        }
     }
-    else g_comboHeld = false;
+    else { g_comboHeld = false; g_comboBlocked = false; g_comboFrames = 0; }
 
     if (g_scanning) { ScanStep(); return; }
     BatteryCheck();

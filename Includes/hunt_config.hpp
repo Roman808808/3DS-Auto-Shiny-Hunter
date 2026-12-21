@@ -354,6 +354,7 @@ inline uint32_t HuntRolls(bool battle, bool charm) { return battle && charm ? 3 
 static const Locked kShinyLockedXY[] = {
     { 144, "Articuno" }, { 145, "Zapdos" },  { 146, "Moltres" }, { 150, "Mewtwo" },
     { 716, "Xerneas" },  { 717, "Yveltal" }, { 718, "Zygarde" },
+    { 448, "Lucario" },   // Korrina's gift at the Tower of Mastery
 };
 
 // list: 0 = Gen 7, 1 = ORAS, 2 = X/Y (Game::locks).
