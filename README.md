@@ -29,7 +29,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 
 You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad Down + Select → Plugin loader).
 
-1. Download `autoshinyhunter.3gx` from [Releases](../../releases) and copy it into your game's folder (create it if needed). Only one .3gx per folder.
+1. Download `autoshinyhunter_vX-X-X.3gx` from the [latest release](../../releases/latest) (X-X-X is the version number) and copy it into your game's folder (create it if needed). Only one .3gx per folder: when updating, delete the old version first.
    - Sun: `/luma/plugins/0004000000164800/`
    - Moon: `/luma/plugins/0004000000175E00/`
    - Ultra Sun: `/luma/plugins/00040000001B5000/`
@@ -144,7 +144,7 @@ See [`docs/troubleshooting.md`](docs/troubleshooting.md) for what each message m
 
 1. Install devkitPro with `libctrpf` and `3gxtool`.
 2. Get the [CTRPluginFramework blank template](https://gitlab.com/thepixellizeross/ctrpluginframework-blanktemplate).
-3. Rename the template folder to `autoshinyhunter` (the .3gx is named after the folder), replace its `Sources/` and `Includes/` with the ones from this repo, then run `make`. The project path must not contain spaces.
+3. Rename the template folder to `autoshinyhunter` (the .3gx is named after the folder; releases add the version, as `autoshinyhunter_vX-X-X.3gx`), replace its `Sources/` and `Includes/` with the ones from this repo, then run `make`. The project path must not contain spaces.
 
 ### Tests
 
