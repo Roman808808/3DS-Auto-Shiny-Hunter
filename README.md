@@ -1,6 +1,6 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny (static encounters aren't built in for every game; see [Status](#status)). It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
+A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny (static encounters aren't built in for every game; see [Status](#status)). It reads the Pokémon straight from memory, so it never resets past a shiny it can see, and settings live in a text file on the SD card, so nothing needs compiling.
 
 It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing, DexNav or SOS odds on screen.
 
@@ -38,7 +38,7 @@ You need a 3DS with Luma3DS, with the plugin loader on (Rosalina menu: L + D-Pad
    - Alpha Sapphire: `/luma/plugins/000400000011C500/`
    - X: `/luma/plugins/0004000000055D00/`
    - Y: `/luma/plugins/0004000000055E00/`
-2. Copy `autoshinyhunter.ini` to `/luma/plugins/` and set it up (see [Settings](#settings)), or use a ready-made file from [`examples`](examples).
+2. Copy `autoshinyhunter.ini` into the same folder and set it up (see [Settings](#settings)), or use a ready-made file from [`examples`](examples). That way each game keeps its own settings. To share one .ini between every game, put it in `/luma/plugins/` instead.
 3. Start the game. An "Auto Shiny Hunter" message confirms the plugin loaded.
 
 ## Setting up a hunt
@@ -80,7 +80,7 @@ These only read memory and never press buttons. A hunt you were running is pause
 | L + D-Pad Up | Clear the "shiny found" lock | Same | Same |
 | L + D-Pad Right | Hide / show the SHINY! badge | Same | Same |
 
-A combo acts once it's been held for about a tenth of a second. Holding D-Pad Down and Select together (Rosalina's menu combo) does nothing until you let go, so opening Rosalina never starts or stops anything. Select on its own opens the CTRPF menu.
+A combo acts once it's been held for about a tenth of a second. Holding D-Pad Down and Select together (Rosalina's menu combo) does nothing until you let go, so opening Rosalina doesn't start or stop anything if you press them together. Select on its own opens the CTRPF menu.
 
 While a hunt runs, the plugin checks the battery about once a minute (`battery_guard`). If it's low and not charging, the hunt stops. If a shiny is waiting to be saved, the reminder tells you to save now.
 

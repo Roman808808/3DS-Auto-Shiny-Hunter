@@ -5,7 +5,7 @@ Messages the plugin shows, and what to do about them. Setup and settings are in 
 | What you see | What to do |
 |---|---|
 | No "Auto Shiny Hunter" message at launch | Turn on the plugin loader, and check the .3gx is the only one in the right title ID folder |
-| `No autoshinyhunter.ini found...` | Put the .ini in `/luma/plugins/` or the game's plugin folder |
+| `No autoshinyhunter.ini found...` | Put the .ini in the game's folder, `/luma/plugins/<TitleID>/`, or in `/luma/plugins/` for every game |
 | `autoshinyhunter.ini: line N: ...` | Fix that line as the message says, then restart the game |
 | `... is shiny-locked ... Hunt refused.` / `Ultra Beasts ... can't be shiny ... in Sun/Moon` | That encounter can never be shiny. Check `species`. Ultra Beasts can be hunted in Ultra Sun/Ultra Moon |
 | `No Pokemon in party slot 1 at ...` | Load your save first. If you did, see [the scanner](../README.md#finding-addresses-with-the-scanner) |
