@@ -22,7 +22,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 | Egg mode (ESVs) | All eight games. Not yet tested on hardware |
 | Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
 | Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Counters found in Alpha Sapphire; the overlay isn't tested on hardware yet |
-| Chain mode: SOS | Sun / Moon, Ultra Sun / Ultra Moon. Counter addresses from PokeReader; not yet tested on hardware |
+| Chain mode: SOS | Sun / Moon, Ultra Sun / Ultra Moon. Counter tested on hardware in Ultra Sun; Sun / Moon not tested yet |
 | Random wild encounters | Not supported |
 
 ## Install
