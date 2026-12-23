@@ -25,7 +25,7 @@
 - `shiny_odds` (added in 2.0.0): replaced by `shiny_charm`. An old `shiny_odds` line is ignored with a notice at launch, not an error.
 
 ### Changed
-- The default `autoshinyhunter.ini` is down to the main settings (species, mode, slot, tsv, shiny_badge, shiny_reminder, battery_guard, stop_after, shiny_charm, preview_address, plus a commented `chain` line); the examples only list what their hunt needs. Every other setting still works and is listed in the README, now grouped into Main, Egg and chain mode, and Advanced.
+- The default `autoshinyhunter.ini` is down to the main settings (species, mode, slot, tsv, shiny_badge, shiny_reminder, battery_guard, stop_after, shiny_charm, preview_address) and the egg and chain mode ones (chain, egg_auto, esv_watch); the examples only list what their hunt needs. Every other setting still works and is listed in the README, now grouped into Main, Egg and chain mode, and Advanced.
 - Troubleshooting moved out of the README into `docs/troubleshooting.md`.
 - README: the Recommended hunts section is removed (the examples folder and the Status table cover it).
 

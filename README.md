@@ -88,7 +88,7 @@ While a hunt runs, the plugin checks the battery about once a minute (`battery_g
 
 The plugin reads `/luma/plugins/<TitleID>/autoshinyhunter.ini` first, then `/luma/plugins/autoshinyhunter.ini`. Mistakes are shown on screen with the line number. Restart the game after editing.
 
-The default `autoshinyhunter.ini` only lists the main settings; add any of the others as `key = value` lines.
+The default `autoshinyhunter.ini` lists the main settings and the egg and chain mode ones; add any of the others as `key = value` lines.
 
 **Main**
 
