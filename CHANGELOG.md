@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 (2026-12-22)
+## 3.0.0 (2026-12-23)
 
 ### Added (plugin)
 - Egg mode (`mode = egg`): lists the eggs in your party with their ESV (the egg's PSV), and marks the ones that hatch shiny for you. Your TSV is read from the eggs, or from `tsv`. L+Down lists them; with `egg_auto` (on by default) a new egg is listed as soon as it joins the party. The list is saved to `autoshinyhunter_eggs.txt`. Works in all eight games (X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon, Ultra Sun/Ultra Moon).
