@@ -60,7 +60,7 @@ Battle mode never resets without having seen the encounter: if no battle starts 
 
 ### Modes that don't hunt
 
-These only read memory and never press buttons. A hunt you were running is paused with its count kept; set `mode` back and press L + D-Pad Down to resume. A shiny lock from that hunt stays on (with its reminder) but doesn't get in the way.
+These only read memory and never press buttons. A hunt you were running is paused with its count kept; set `mode` back and press L + D-Pad Down to resume. A shiny lock from that hunt stays on but doesn't get in the way; chain mode also hides its badge and reminder.
 
 **Checking eggs** (`mode = egg`, all eight games, Masuda method included): each egg is listed with its ESV as soon as it joins your party, and **L + D-Pad Down** lists them all again. An egg hatches shiny for the trainer whose TSV equals its ESV, so `- SHINY for you` marks yours. `esv_watch` flags eggs for other TSVs, such as friends you trade with. The list is also saved to `autoshinyhunter_eggs.txt`. See `examples/eggs.ini`.
 
@@ -78,7 +78,7 @@ These only read memory and never press buttons. A hunt you were running is pause
 | L + Select | Status: resets, seconds per reset, time hunting, and the odds so far | Status of the paused hunt | Chain, best chain this session, odds |
 | L + D-Pad Left | Scan memory for the target species (hunt must be stopped) | Not used | Number search, to find a chain counter (see [`docs/chain-mode.md`](docs/chain-mode.md)) |
 | L + D-Pad Up | Clear the "shiny found" lock | Same | Same |
-| L + D-Pad Right | Hide / show the SHINY! badge | Same | Same |
+| L + D-Pad Right | Hide / show the SHINY! badge | Same | Not used |
 
 A combo acts once it's been held for about a tenth of a second. Holding D-Pad Down and Select together (Rosalina's menu combo) does nothing until you let go, so opening Rosalina doesn't start or stop anything if you press them together. Select on its own opens the CTRPF menu.
 

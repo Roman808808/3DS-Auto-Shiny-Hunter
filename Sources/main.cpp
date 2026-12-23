@@ -752,7 +752,7 @@ static const Color kGold = Color(255, 210, 0), kInk = Color(18, 18, 38), kWhite 
 
 static bool ShinyBadge(const Screen &scr)
 {
-    if (!g_state.found || g_badgeHidden || !scr.IsTop) return false;
+    if (!g_state.found || g_badgeHidden || g_cfg.chain || !scr.IsTop) return false;   // chain mode: no badge
     scr.DrawRect(322, 6, 72, 20, kInk, true);
     scr.DrawRect(321, 5, 74, 22, kGold, false);
     scr.DrawSysfont("SHINY!", 334, 8, kGold);
@@ -1137,7 +1137,7 @@ static void OnCombo(bool toggle, bool unlock, bool alert, bool scan, bool status
         return;
     }
     if (status && !toggle) { if (g_cfg.chain) ShowChainStatus(); else ShowStatus(); return; }
-    if (alert && g_state.found) { g_badgeHidden = !g_badgeHidden; return; }
+    if (alert && g_state.found && !g_cfg.chain) { g_badgeHidden = !g_badgeHidden; return; }
     if (unlock && g_state.found) { g_state.found = 0; SaveState(); Say("Shiny lock cleared."); return; }
     if (scan)
     {
@@ -1294,10 +1294,10 @@ static void HuntCallback(void)
     if (g_scanning) { ScanStep(); return; }
     BatteryCheck();
 
-    // Egg and chain modes keep working while a shiny lock from a hunt is on; the reminder still runs.
+    // Egg and chain modes keep working while a shiny lock from a hunt is on. Chain mode skips the reminder.
     if (g_cfg.egg) EggTick();
     else if (g_cfg.chain) { if (g_numScanning) NumScanStep(); ChainTick(); }
-    if (NoHuntMode() && !g_state.found) return;
+    if (g_cfg.chain || (NoHuntMode() && !g_state.found)) return;
     if (g_state.found)
     {
         if (g_cfg.shinyReminder && ++g_nag % kNagFrames == 1)
@@ -1432,7 +1432,7 @@ int main(void)
                                   (unsigned)(g_state.resets - g_state.sessionStart), (unsigned)g_state.resets));
         Say(SessionSummary());
     }
-    else if (g_state.found)  Say("SHINY LOCK ON - L+Up clears it");
+    else if (g_state.found && !g_cfg.chain) Say("SHINY LOCK ON - L+Up clears it");
     else if (g_state.active) Say(Utils::Format("Resuming hunt (resets: %u)", (unsigned)g_state.resets));
     else if (g_cfgOk && g_cfg.egg) Say("Egg mode. L+Down lists the eggs in your party.");
     else if (g_cfgOk && g_cfg.chain) Say("Chain mode. L+Down: overlay. L+Select: chain status. L+Left: number search.");

@@ -784,7 +784,14 @@ int main()
         g_state.found = 1;
         setChain(16); for (int i = 0; i < 15; i++) Frame();
         Check(overlayText() == Utils::Format("Fishing chain 16 - 1/%u", (unsigned)FishingOdds(16)), "overlay still follows the counter while a shiny lock is on");
-        g_state.found = 0;
+        SaveState(); Boot();
+        auto badge = [&]() { return !sim::osds.empty() && sim::osds[0](top); };
+        for (u32 i = 0; i < kNagFrames + 60; i++) Frame();
+        Check(g_state.found && !badge() && !Saw("SHINY") && Saw("Chain mode. L+Down: overlay"), "chain mode: no badge, launch message or reminder for a shiny lock");
+        g_cfg.chain = false;
+        Check(badge(), "the badge is back outside chain mode");
+        g_cfg.chain = true;
+        g_state.found = 0; SaveState(); Boot(); Press(TOGGLE); for (int i = 0; i < 15; i++) Frame();
         setChain(0); for (int i = 0; i < 15; i++) Frame();
         Check(Saw("Chain broken (was 16)") && overlayText() == "Fishing chain 0 - 1/4096", "break reported, overlay back to 1/4096");
         setChain(7); for (int i = 0; i < 15; i++) Frame();
