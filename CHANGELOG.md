@@ -15,6 +15,7 @@
 - `battery_guard` setting (default `yes`): `no` turns off the battery guard.
 
 ### Changed (plugin)
+- L+Select no longer opens the CTRPF menu along with the status message. Select on its own still opens it.
 - Combos act after being held 5 frames (about a tenth of a second), and nothing fires while D-Pad Down and Select are both held. Opening the Rosalina menu (L + D-Pad Down + Select) used to also start or stop the hunt, toggle the chain overlay or list eggs.
 - `shiny_charm` applies to every mode's odds: L+Select shows 1/1366 in battle mode with the Charm (three rolls), 1/4096 for gifts (the Charm doesn't apply to them), and the chain overlay adds its extra attempts.
 - `species = none` is accepted. Egg mode ignores `species` entirely, whatever it's set to; chain mode only uses it as DexNav's starting species; gift and battle modes still require it.

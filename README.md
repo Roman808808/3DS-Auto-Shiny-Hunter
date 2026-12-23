@@ -82,7 +82,7 @@ These only read memory and never press buttons. A hunt you were running is pause
 | L + D-Pad Up | Clear the "shiny found" lock | Same | Same |
 | L + D-Pad Right | Hide / show the SHINY! badge | Same | Same |
 
-A combo acts once it's been held for about a tenth of a second. Holding D-Pad Down and Select together (Rosalina's menu combo) does nothing until you let go, so opening Rosalina never starts or stops anything.
+A combo acts once it's been held for about a tenth of a second. Holding D-Pad Down and Select together (Rosalina's menu combo) does nothing until you let go, so opening Rosalina never starts or stops anything. Select on its own opens the CTRPF menu.
 
 While a hunt runs, the plugin checks the battery about once a minute (`battery_guard`). If it's low and not charging, the hunt stops. If a shiny is waiting to be saved, the reminder tells you to save now.
 

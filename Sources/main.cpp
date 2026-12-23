@@ -1267,6 +1267,9 @@ static void BatteryCheck(void)
     if (g_batteryLow && g_state.active) Stop("Battery low - hunt stopped. Plug in, then L+Down.");
 }
 
+// CTRPF opens its menu on Select, which L+Select (status) also contains: refuse while both are held.
+static bool AllowMenu(void) { return !Controller::IsKeysDown(kStatusCombo); }
+
 static void HuntCallback(void)
 {
     g_padInject = 0;   // the input hook only adds buttons pressed this frame
@@ -1406,6 +1409,7 @@ int main(void)
         "L+Up: clear lock. L+Right: hide badge.");
     menu->SynchronizeWithFrame(true);
     menu->Callback(HuntCallback);
+    menu->OnOpening = AllowMenu;   // must be set before Run
     OSD::Run(ShinyBadge);
     OSD::Run(ChainOverlay);
 

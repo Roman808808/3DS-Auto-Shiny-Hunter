@@ -36,6 +36,7 @@ inline int hookResult = 0; inline u32 hookTarget = 0, hookFlags = 0;
 inline std::string root = "/tmp/shsim";
 inline u64 titleId = 0x00040000001B5000ull;
 inline void (*callback)(void) = nullptr;
+    inline bool (*onOpening)(void) = nullptr;
 inline std::function<bool(const CTRPluginFramework::Screen &)> osd;       // the first OSD callback (the badge)
 inline std::vector<std::function<bool(const CTRPluginFramework::Screen &)>> osds;   // all of them, in order
 inline std::vector<std::string> drawn;                                     // text drawn by DrawSysfont
@@ -114,9 +115,10 @@ struct File {
 struct FwkSettings { bool AllowSearchEngine; };
 using FuncPointer = void(*)(void);
 struct PluginMenu {
+    bool (*OnOpening)(void) = nullptr;
     PluginMenu(std::string, u32, u32, u32, std::string = "") {}
     void SynchronizeWithFrame(bool) {}
     void Callback(FuncPointer f) { sim::callback = f; }
-    int Run() { return 0; }
+    int Run() { sim::onOpening = OnOpening; return 0; }
 };
 }

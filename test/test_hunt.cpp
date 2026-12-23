@@ -417,6 +417,9 @@ int main()
         Check(!g_state.active, "L+Down first, then Select: ignored until every key is released");
         Press(Key::L | Key::Select);
         Check(Saw("No resets yet for #772"), "L+Select alone still shows the status");
+        auto menuOpens = [&](u32 keys) { sim::keysDown = keys; bool ok = sim::onOpening && sim::onOpening(); sim::keysDown = 0; return ok; };
+        Check(menuOpens(Key::Select) && !menuOpens(Key::L | Key::Select) && !menuOpens(TOGGLE | Key::Select),
+              "Select opens the CTRPF menu, L+Select doesn't");
         Press(TOGGLE);
         Check(g_state.active && Saw("Hunt started"), "L+Down alone still starts the hunt");
         Press(TOGGLE);
