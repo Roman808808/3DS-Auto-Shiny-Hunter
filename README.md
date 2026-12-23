@@ -21,7 +21,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 | X / Y | v1.5 only. Gift mode tested on hardware in X (the Route 12 Lapras); Y is assumed to match and not tested yet. Every legendary is shiny-locked there, so gift mode only |
 | Egg mode (ESVs) | All eight games. Tested on hardware in Alpha Sapphire |
 | Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
-| Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Counters found in Alpha Sapphire; the overlay isn't tested on hardware yet |
+| Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Tested on hardware in Alpha Sapphire |
 | Chain mode: SOS | Sun / Moon, Ultra Sun / Ultra Moon. Counter tested on hardware in Ultra Sun; Sun / Moon not tested yet |
 | Random wild encounters | Not supported |
 
@@ -66,7 +66,7 @@ These only read memory and never press buttons. A hunt you were running is pause
 
 **Chain fishing** (`mode = chain`, X, Y, Omega Ruby and Alpha Sapphire): **L + D-Pad Down** shows `Fishing chain N - 1/odds` on the top screen, **L + Select** shows the chain, your best this session and the odds, and a broken chain is reported. Set `shiny_charm = yes` if you have it. Running from or catching the Pokémon keeps the chain; moving or a missed hook breaks it. In X, Y, Omega Ruby and Alpha Sapphire the D-Pad also walks, so the L + D-Pad combos turn or step your character; use them during the battle (L + Select is safe anywhere). See `examples/chain-fishing.ini`.
 
-**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
+**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The game updates these at different times: the species and search level change when the battle menu appears, and the chain goes up when the battle ends. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
 
 **SOS chains** (`mode = chain`, `chain = sos` or `auto`, Sun, Moon, Ultra Sun and Ultra Moon): the overlay shows `SOS chain N - 1/odds`. The odds go up at chains of 11, 21 and 31 (1/316, or 1/274 with the Shiny Charm). In Sun and Moon the count goes back to 0 after 255 and the odds reset with it; the plugin tells you when that happens. In Ultra Sun and Ultra Moon it stops at 255 and the odds stay. See `examples/sos.ini`.
 

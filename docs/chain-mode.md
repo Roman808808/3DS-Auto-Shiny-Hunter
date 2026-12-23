@@ -11,7 +11,7 @@ Working notes for `mode = chain`. The README covers using it; this file is the p
 | Number search (L+Left) | Built; used on X to find the chain fishing counter |
 | Overlay (L+Down) and chain status (L+Select) | Chain fishing: built and tested on hardware in X and Alpha Sapphire |
 | Built-in counter addresses | Chain fishing (1 byte): X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same). DexNav (ORAS): chain 0x08D3B57C (1 byte), search levels at 0x08C82668 + 2 x dex (u16, live). SOS (1 byte): Sun/Moon 0x3003960D, USUM 0x300397F9, both from PokeReader's source |
-| DexNav overlay | Built: follows the species whose search level just went up; odds checked against Serebii's table. Not tested on hardware yet |
+| DexNav overlay | Built: follows the species whose search level just went up; odds checked against Serebii's table. Tested on hardware in Alpha Sapphire |
 | SOS overlay | Built. Counter tested on hardware in Ultra Sun (Ultra Moon shares the address); Sun/Moon not tested yet |
 
 ## Settings
@@ -59,4 +59,4 @@ Odds shown = 1 - (4095/4096)^rolls, written as 1/N.
 - SOS: whether the counter goes up before or after an ally's shininess is rolled (the odds could step up one ally sooner than shown), when it drops to 0 (battle end or next battle), and whether it carries on after the original caller is knocked out.
 - Omega Ruby and Y: the fishing (and, for Omega Ruby, DexNav) addresses are assumed to match Alpha Sapphire and X; not confirmed yet.
 
-Answered: the fishing and DexNav counters are 1 byte and stay at one address between areas and battles. A failed SOS call doesn't change the SOS counter (Ultra Sun).
+Answered: the fishing and DexNav counters are 1 byte and stay at one address between areas and battles. A failed SOS call doesn't change the SOS counter (Ultra Sun). In Alpha Sapphire the search level goes up when the battle menu appears, and the DexNav chain when the battle ends.
