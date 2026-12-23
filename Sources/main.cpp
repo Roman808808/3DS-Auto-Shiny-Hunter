@@ -339,11 +339,8 @@ static bool FindTargetAnywhere(pk7::BlockA &out, u32 &ec, u32 &slot)
 
 static bool IsShiny(const pk7::BlockA &a) { return pk7::Psv(a.pid) == pk7::Tsv(a.tid, a.sid); }
 
-// Checks run when the hunt is switched on. Returns an error, or "" with watchSlot chosen.
-// Empty party slots can still hold the old data of a Pokemon that left the party, so a
-// slot set in the ini is trusted even if it reads as occupied (with a note).
-// ---------------------------------------------------------------- input hook (ORAS)
-// Omega Ruby and Alpha Sapphire ignore CTRPF's injected presses. Their button routine reads
+// ---------------------------------------------------------------- input hook (Gen 6)
+// X, Y, Omega Ruby and Alpha Sapphire ignore CTRPF's injected presses. Their button routine reads
 // the held buttons from a record at r4, then works out "pressed" and "released" itself from
 // last frame's held buttons. A hook on that first load adds the plugin's buttons to the record,
 // so the game sees them as real presses. Found with Luma's debugger on Alpha Sapphire.
@@ -419,6 +416,9 @@ static std::string InputHookProblem(void)
     }
 }
 
+// Checks run when the hunt is switched on. Returns an error, or "" with watchSlot chosen.
+// Empty party slots can still hold the old data of a Pokemon that left the party, so a
+// slot set in the ini is trusted even if it reads as occupied (with a note).
 static std::string BattleStartChecks(void)
 {
     if (g_game && g_game->ubLocked && hunt::IsSunMoonUltraBeast(g_cfg.species) && !g_cfg.ignoreShinyLock)
@@ -621,7 +621,7 @@ static void ScanStep(void)
 }
 
 // Every press the plugin makes: CTRPF's injection (works in Sun/Moon and USUM), plus the
-// game's own button record through the input hook where the game needs it (ORAS).
+// game's own button record through the input hook where the game needs it (Gen 6).
 static void PressKeys(u32 keys)
 {
     Controller::InjectKey(keys);
@@ -825,6 +825,8 @@ static void ResolveChain(std::vector<std::string> &warnings)
     u8 type = g_cfg.chainType;
     const char *name = g_game ? g_game->name : "this game";
     if (type == 3 && gen6) { warnings.push_back(Utils::Format("%s has no SOS battles. Use chain = auto.", name)); return; }
+    if (type == 1 && g_game && !gen6) { warnings.push_back(Utils::Format("%s has no chain fishing. Use chain = auto.", name)); return; }
+    if (type == 2 && g_game && !g_game->dexnavChain) { warnings.push_back(Utils::Format("%s has no DexNav. Use chain = auto.", name)); return; }
     if (type == 3 || (type == 0 && !gen6))
     {
         g_chainAddr = g_cfg.chainAddress ? g_cfg.chainAddress : (g_game ? g_game->sosChain : 0);
@@ -930,7 +932,7 @@ static void ShowChainStatus(void)
         return;
     }
     Say(Utils::Format("Fishing chain %u (best this session %u)", (unsigned)c, (unsigned)(c > g_chainBest ? c : g_chainBest)));
-    Say(Utils::Format("This hook: 1/%u - 20+: 1/%u%s", (unsigned)FishingOdds(c), (unsigned)FishingOdds(20),
+    Say(Utils::Format("Next hook: 1/%u - 20+: 1/%u%s", (unsigned)FishingOdds(c), (unsigned)FishingOdds(20),
                       g_cfg.shinyCharm ? " (Shiny Charm)" : ""));
 }
 
@@ -1044,10 +1046,11 @@ static void ShowStatus(void)
                              : std::string("No hunt yet."));
         return;
     }
-    u32 rolls = hunt::HuntRolls(g_cfg.battle, g_cfg.shinyCharm);
+    bool battle = g_cfg.egg ? g_state.watchSlot == kBattleSlot : g_cfg.battle;   // egg mode: the paused hunt's mode
+    u32 rolls = hunt::HuntRolls(battle, g_cfg.shinyCharm);
     double missOne = rolls * std::log1p(-1.0 / 4096.0);   // log of one reset's chance to miss
     u32 n = (u32)(1.0 / (1.0 - std::exp(missOne)) + 0.5);
-    const char *src = g_cfg.battle ? (g_cfg.shinyCharm ? "battle, Charm" : "battle") : "gift";
+    const char *src = battle ? (g_cfg.shinyCharm ? "battle, Charm" : "battle") : "gift";
     u32 r = g_state.resets;
     double miss = missOne;
     u32 pct = (u32)((1.0 - std::exp(miss * r)) * 100.0);

@@ -1,6 +1,6 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
+A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny (static encounters aren't built in for every game; see [Status](#status)). It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
 
 It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing, DexNav or SOS odds on screen.
 
@@ -16,7 +16,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 | Ultra Sun and Ultra Moon | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
 | Cartridge copies | Same title IDs as digital. Works and tested |
-| Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
+| Static encounters (battle mode) | Ultra Sun / Ultra Moon and Omega Ruby / Alpha Sapphire. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole; ORAS below). Sun / Moon need `battle_address` |
 | Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
 | X / Y | v1.5 only. Gift mode tested on hardware in X (the Route 12 Lapras); Y is assumed to match and not tested yet. Every legendary is shiny-locked there, so gift mode only |
 | Egg mode (ESVs) | All eight games. Tested on hardware in Alpha Sapphire |
@@ -66,14 +66,12 @@ These only read memory and never press buttons. A hunt you were running is pause
 
 **Chain fishing** (`mode = chain`, X, Y, Omega Ruby and Alpha Sapphire): **L + D-Pad Down** shows `Fishing chain N - 1/odds` on the top screen, **L + Select** shows the chain, your best this session and the odds, and a broken chain is reported. Set `shiny_charm = yes` if you have it. Running from or catching the Pokémon keeps the chain; moving or a missed hook breaks it. In X, Y, Omega Ruby and Alpha Sapphire the D-Pad also walks, so the L + D-Pad combos turn or step your character; use them during the battle (L + Select is safe anywhere). See `examples/chain-fishing.ini`.
 
-**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The game updates these at different times: the species and search level change when the battle menu appears, and the chain goes up when the battle ends. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
+**DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1059`. The game updates these at different times: the species and search level change when the battle menu appears, and the chain goes up when the battle ends. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
 
 **SOS chains** (`mode = chain`, `chain = sos` or `auto`, Sun, Moon, Ultra Sun and Ultra Moon): the overlay shows `SOS chain N - 1/odds`. The odds go up at chains of 11, 21 and 31 (1/316, or 1/274 with the Shiny Charm). In Sun and Moon the count goes back to 0 after 255 and the odds reset with it; the plugin tells you when that happens. In Ultra Sun and Ultra Moon it stops at 255 and the odds stay. See `examples/sos.ini`.
 
 ## Controls
 
-| Combo | Action |
-|---|---|
 | Combo | Gift / battle mode | Egg mode | Chain mode |
 |---|---|---|---|
 | L + D-Pad Down | Start / stop the hunt (kill switch) | List the eggs in your party | Show / hide the overlay |
@@ -99,7 +97,7 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 | `species` | required | National Dex number, 1–807. Ignored in egg mode, optional in chain mode |
 | `mode` | `gift` | `gift`, `battle`, `egg` (lists your eggs' ESVs) or `chain` (chain fishing / DexNav / SOS overlay) |
 | `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
-| `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
+| `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used. In egg mode it's your TSV, read from the eggs if `none` |
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
 | `shiny_charm` | `no` | `yes` if you have the Shiny Charm. The odds shown follow the mode: battle mode 1/1366 (gifts stay 1/4096; the Charm doesn't apply to them), and the extra attempts in chain mode |
@@ -165,6 +163,7 @@ g++ -std=c++17 -O2 -I../Includes test_pk7.cpp -o test_pk7 && ./test_pk7 --selfte
 - [CTRPluginFramework](https://gitlab.com/thepixellizeross/ctrpluginframework) by Nanquitas and PabloMK7
 - PK7 format as documented by the PKHeX project
 - [Luma3DS](https://github.com/LumaTeam/Luma3DS): the plugin loader, and the debugger used to find the ORAS input hook
+- [PokeReader](https://github.com/zaksabeast/PokeReader): the SOS chain counter addresses
 
 ## License
 

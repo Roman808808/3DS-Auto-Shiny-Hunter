@@ -9,8 +9,9 @@
 - Chain mode (`mode = chain`, settings `chain = auto/fishing/dexnav/sos` and `chain_address`):
   - Number search (L+Left): type the chain value on CTRPF's keyboard; each later search narrows the matches; results in `autoshinyhunter_numbers.txt`.
   - Chain fishing overlay (X/Y, Omega Ruby/Alpha Sapphire): L+Down shows `Fishing chain N - 1/odds`, L+Select shows the chain, the best this session and the odds, and a broken chain is reported. Odds follow Bulbapedia (1 + 2 attempts per hook up to 20). Counters found with the number search: X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same).
-  - DexNav overlay (Omega Ruby/Alpha Sapphire): shows the species just encountered (whichever species' search level went up), its search level and the odds for its next encounter, e.g. `Wurmple's Odds` / `DexNav chain 23 - #265 Lv 145 - 1/1012`; flags the 50th and 100th encounters and reports a broken chain; L+Select adds the 4% boost, 50th and 100th odds. Odds reproduce Serebii's DexNav table. `chain = auto` shows DexNav while a DexNav chain runs, fishing otherwise. Counters: DexNav chain 0x08D3B57C, search levels from 0x08C82668 (2 bytes per species).
+  - DexNav overlay (Omega Ruby/Alpha Sapphire): shows the species just encountered (whichever species' search level went up), its search level and the odds for its next encounter, e.g. `Wurmple's Odds` / `DexNav chain 23 - #265 Lv 145 - 1/1059`; flags the 50th and 100th encounters and reports a broken chain; L+Select adds the 4% boost, 50th and 100th odds. Odds reproduce Serebii's DexNav table. `chain = auto` shows DexNav while a DexNav chain runs, fishing otherwise. Counters: DexNav chain 0x08D3B57C, search levels from 0x08C82668 (2 bytes per species).
   - SOS overlay (Sun/Moon, Ultra Sun/Ultra Moon): `SOS chain N - 1/odds`, with odds stepping up at 11, 21 and 31 (1/316, or 1/274 with the Charm). In Sun/Moon the counter's rollover after 255 is reported as such, not as an ended chain. Counters from PokeReader's source: Sun/Moon 0x3003960D, USUM 0x300397F9.
+  - A `chain` type the game doesn't have (SOS in Gen 6, chain fishing in Gen 7, DexNav outside ORAS) is refused with a message.
 - X and Y (v1.5): gift mode, tested on hardware in X with the Route 12 Lapras. Party address 0x08CE1CF8 (slots 0x1E4 apart), found by scanning in X; the input hook at 0x1EF54C (the same routine as ORAS, found by searching X's code for its bytes); a shiny-lock list (every X/Y legendary: Xerneas, Yveltal, Zygarde, Mewtwo and the three birds; plus Korrina's Lucario). No battle addresses: use gift mode. Y is assumed to match X; the hook's byte check confirms it at launch.
 - `battery_guard` setting (default `yes`): `no` turns off the battery guard.
 
@@ -31,7 +32,7 @@
 ### Added
 - `examples/eggs.ini`, `examples/chain-fishing.ini`, `examples/dexnav.ini` and `examples/sos.ini`.
 - `Includes/species_names.hpp`: National Dex names 1-721, for the DexNav overlay.
-- `docs/chain-mode.md`: the chain mode plan (settings, controls, number search, odds).
+- `docs/chain-mode.md`: chain mode in detail (settings, controls, number search, odds).
 
 ## 2.0.0 (2026-12-19)
 

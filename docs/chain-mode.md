@@ -1,6 +1,6 @@
-# Chain mode (3.0.0, in progress)
+# Chain mode
 
-Working notes for `mode = chain`. The README covers using it; this file is the plan and the details (the number search steps below are linked from the README).
+Details for `mode = chain`: what's tested, the number search, the odds and what's still open. The README covers using it.
 
 ## Status
 
@@ -24,7 +24,7 @@ species     = none     ; optional, DexNav only: the species to show before the f
 ; chain_address = 0x00000000   ; for versions without a built-in counter address
 ```
 
-- `chain = auto`: SOS in Sun/Moon and USUM; in ORAS whichever chain is running (fishing or DexNav).
+- `chain = auto`: SOS in Sun/Moon and USUM; fishing in X/Y; in ORAS whichever chain is running (fishing or DexNav).
 - `species` is optional and only read for DexNav: the overlay shows it until the first DexNav encounter, then follows whichever species' search level goes up.
 - `shiny_charm` only changes the odds shown. It's shared with the hunter's L+Select status (battle mode: 3 rolls).
 
@@ -32,14 +32,14 @@ species     = none     ; optional, DexNav only: the species to show before the f
 
 | Combo | Action |
 |---|---|
-| L+Down | Show / hide the overlay, e.g. `Fishing chain 12 - 1/171` |
+| L+Down | Show / hide the overlay, e.g. `Fishing chain 12 - 1/164` |
 | L+Select | Chain, best chain this session, odds; search level for DexNav |
 | L+Left | Number search: type the chain value on CTRPF's keyboard; the first search covers all memory, each later one narrows the matches |
 
 ## Number search
 
 1. Start a chain and note its value (for example 3 hooks).
-2. L+Left, type 3: every address holding 3 is kept (u8 and u16 both checked).
+2. L+Left, type 3: every address holding 3 is kept.
 3. Raise or break the chain, L+Left again with the new value: only addresses that changed to it stay.
 4. Repeat until one or two remain, then confirm with `chain_address` and report it so it can be built in.
 
@@ -50,9 +50,9 @@ Values up to 255 are searched as 1 byte, larger ones as 2 bytes. It covers the g
 - Chain fishing (Gen 6), confirmed on Bulbapedia ("Fishing"): attempts = 1 + 2 x chain, capped at 41 from a chain of 20 (about 1/100); the Shiny Charm adds 2. Built in.
 - SOS (Gen 7), built in: 1 attempt up to a chain of 10, 5 from 11, 9 from 21, 13 from 31 (Bulbapedia, 3DSRNGTool); the Shiny Charm adds 2. Sun/Moon's counter wraps from 255 to 0 and the bonus with it; USUM's stops at 255.
 - DexNav (ORAS), built in: forced-shiny checks = 1 (+4 on the random 4% boost, +2 Charm, +5 on the 50th, +10 on the 100th encounter), each passing with ceil(target)/10000 where target = 6/level to 100, 2/level to 200, then 1/level, over 100; plus the normal 1/4096 (3 rolls with the Charm). Matches Serebii for the unboosted and boosted columns. Serebii's 50th/100th columns look like they include the boost; the overlay shows them without it.
-- Shiny Charm: +2 rolls in all three.
+- Shiny Charm: +2 rolls in all three (DexNav: +2 checks as well).
 
-Odds shown = 1 - (4095/4096)^rolls, written as 1/N.
+Fishing and SOS odds shown = 1 - (4095/4096)^rolls, written as 1/N.
 
 ## Open questions
 

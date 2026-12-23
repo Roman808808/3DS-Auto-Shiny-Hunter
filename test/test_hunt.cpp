@@ -699,7 +699,11 @@ int main()
         Check(!g_cfgOk && Saw("species is missing"), "gift mode still needs species");
         hunt::Config c;
         Check(!hunt::ParseConfig("mode = egg\nesv_watch = 5000\n", c).Ok(), "esv_watch out of range rejected");
-        Check(hunt::ParseConfig("mode = egg\negg_auto = no\n", c).Ok() && !c.eggAuto, "egg_auto = no");
+        Check(hunt::ParseConfig("mode = egg\negg_auto = no\n", c).Ok() && !c.eggAuto
+              && hunt::ParseConfig("mode = egg\negg_auto = true\n", c).Ok() && c.eggAuto, "egg_auto = no / true");
+        Wipe(); WriteIni("mode = egg\nshiny_charm = yes\n"); Boot();
+        g_state.resets = 1000; g_state.watchSlot = kBattleSlot; Press(Key::L | Key::Select);
+        Check(Saw("(1/1366, battle, Charm)"), "egg mode: a paused battle hunt keeps battle odds");
         Check(hunt::ParseConfig("species = 772\nmode = egg\n", c).Ok() && !c.hasSpecies && c.species == 0, "egg mode ignores a set species");
         Check(hunt::ParseConfig("species = banana\nmode = egg\n", c).Ok(), "egg mode ignores even a bad species line");
         Check(!hunt::ParseConfig("species = banana\n", c).Ok(), "gift mode still rejects a bad species");
@@ -785,7 +789,7 @@ int main()
         Check(Saw("Chain broken (was 16)") && overlayText() == "Fishing chain 0 - 1/4096", "break reported, overlay back to 1/4096");
         setChain(7); for (int i = 0; i < 15; i++) Frame();
         Press(Key::L | Key::Select);
-        Check(Saw("Fishing chain 7 (best this session 16)") && Saw("This hook: 1/") && Saw("20+: 1/100"), "L+Select: chain status with the best this session");
+        Check(Saw("Fishing chain 7 (best this session 16)") && Saw("Next hook: 1/") && Saw("20+: 1/100"), "L+Select: chain status with the best this session");
         Press(TOGGLE);
         Check(Saw("Chain overlay off.") && overlayText().empty(), "L+Down hides it");
         WriteIni("mode = chain\nchain = fishing\nshiny_charm = yes\n"); Boot();
@@ -834,7 +838,9 @@ int main()
         }
         sim::titleId = 0x0004000000164800ull;
         WriteIni("mode = chain\nchain = fishing\n"); Boot();
-        Check(g_chainAddr == 0 && Saw("No chain fishing counter known for Sun yet"), "a game without a counter says how to find it");
+        Check(g_chainAddr == 0 && Saw("Sun has no chain fishing. Use chain = auto."), "chain = fishing in Gen 7 refused");
+        WriteIni("mode = chain\nchain = dexnav\n"); Boot();
+        Check(g_chainKind == ChainKind::None && Saw("Sun has no DexNav. Use chain = auto."), "chain = dexnav outside ORAS refused");
         Press(TOGGLE);
         Check(Saw("No chain counter for this game yet"), "L+Down without a counter");
         sim::titleId = 0x00040000001B5000ull;
@@ -860,8 +866,8 @@ int main()
             sm[0x60D] = 255; for (int i = 0; i < 16; i++) Frame();
             sm[0x60D] = 0; for (int i = 0; i < 16; i++) Frame();
             Check(Saw("SOS chain passed 255: back to 0, odds reset."), "Sun: rollover isn't reported as a broken chain");
-            WriteIni("mode = chain\nchain_address = 0x30039700\n"); Boot();
-            Check(g_chainAddr == 0x30039700 && g_chainKind == ChainKind::Sos, "chain_address overrides the SOS counter");
+            WriteIni("mode = chain\nchain_address = 0x30039701\n"); Boot();
+            Check(g_cfgOk && g_chainAddr == 0x30039701 && g_chainKind == ChainKind::Sos, "chain_address overrides the SOS counter, odd addresses included");
             sim::titleId = 0x000400000011C500ull;
             WriteIni("mode = chain\nchain = sos\n"); Boot();
             Check(g_chainKind == ChainKind::None && Saw("Alpha Sapphire has no SOS battles"), "chain = sos in Gen 6 refused");

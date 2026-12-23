@@ -30,7 +30,7 @@ struct Config
     uint16_t esvWatch[8] = {};        // esv_watch: other TSVs to flag eggs for (friends, trades)
     uint8_t  nEsvWatch = 0;
     bool     eggAuto = true;          // egg_auto: list a new egg as soon as it joins the party
-    // mode = chain (3.0.0, in progress): overlay for chain fishing (Gen 6), DexNav (ORAS), SOS (Gen 7)
+    // mode = chain: overlay for chain fishing (Gen 6), DexNav (ORAS), SOS (Gen 7)
     bool     chain = false;
     uint8_t  chainType = 0;           // chain: 0 auto, 1 fishing, 2 dexnav, 3 sos
     bool     shinyCharm = false;      // shiny_charm: you have the Shiny Charm (battle and chain odds; gifts unaffected)
@@ -239,14 +239,12 @@ inline ParseResult ParseConfig(const std::string &text, Config &cfg)
         }
         else if (key == "chain_address")
         {
-            if (!num || (v != 0 && (v < 0x00100000 || (v & 1)))) bad("0 or a 2-byte-aligned hex address");
+            if (!num || (v != 0 && v < 0x00100000)) bad("0 or a hex address like 0x08D1B2C4");   // 1-byte counters: odd is fine
             else cfg.chainAddress = v;
         }
         else if (key == "egg_auto")
         {
-            if (lval == "yes" || lval == "on" || lval == "1") cfg.eggAuto = true;
-            else if (lval == "no" || lval == "off" || lval == "0") cfg.eggAuto = false;
-            else bad("yes or no");
+            if (!ToBool(lval, cfg.eggAuto)) bad("yes or no");
         }
         else if (key == "stop_after")
         {
@@ -305,7 +303,7 @@ static const Game kGames[] = {
     { 0x00040000001B5100ull, "Ultra Moon", 0x33F7FA44, 0x1E4, true, kUsumBattle, 5, true,  false, 7, 0, 0, 0, 0, 0x300397F9, false },
     { 0x0004000000164800ull, "Sun",        0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0, 0, 0, 0, 0x3003960D, true },
     { 0x0004000000175E00ull, "Moon",       0x34195E10, 0x1E4, true, nullptr,     0, false, true,  7, 0, 0, 0, 0, 0x3003960D, true },
-    // Gen 6. Party, battle copies, chain fishing and DexNav counters and search levels found in Alpha Sapphire;
+    // ORAS. Party, battle copies, chain fishing and DexNav counters and search levels found in Alpha Sapphire;
     // Omega Ruby shares the layout.
     { 0x000400000011C500ull, "Alpha Sapphire", 0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460, 0x08D3B57C, 0x08C82668, 0, false },
     { 0x000400000011C400ull, "Omega Ruby",     0x08CFB26C, 0x1E4, true, kOrasBattle, 4, true, false, 6, 1, 0x08D3B460, 0x08D3B57C, 0x08C82668, 0, false },
@@ -353,8 +351,8 @@ inline uint32_t HuntRolls(bool battle, bool charm) { return battle && charm ? 3 
 // X / Y. Smogon's X/Y legendary guide: every legendary in X and Y is shiny-locked
 // (Xerneas, Yveltal, Zygarde, Mewtwo, Articuno, Zapdos, Moltres); Bulbapedia and TCRF agree for
 // Mewtwo and Zygarde.
-// Left off until verified: the Kalos and Kanto starter gifts, Lucario, Lapras, the fossils,
-// Snorlax.
+// Lucario: Marriland's shiny-lock list and PokeBase.
+// Left off until verified: the Kalos and Kanto starter gifts, Lapras, the fossils, Snorlax.
 static const Locked kShinyLockedXY[] = {
     { 144, "Articuno" }, { 145, "Zapdos" },  { 146, "Moltres" }, { 150, "Mewtwo" },
     { 716, "Xerneas" },  { 717, "Yveltal" }, { 718, "Zygarde" },
