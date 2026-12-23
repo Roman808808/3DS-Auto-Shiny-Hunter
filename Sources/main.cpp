@@ -1,5 +1,5 @@
 // main.cpp — Auto Shiny Hunter: soft-reset hunts for gift Pokémon and static encounters in
-// Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire (X and Y in progress),
+// Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon,
 // plus egg mode (ESVs) and chain mode (chain fishing / DexNav / SOS odds overlay).
 // 3GX plugin for Luma3DS, built with CTRPluginFramework. Settings come from autoshinyhunter.ini on the
 // SD card, so nothing has to be recompiled. See README.md for setup.

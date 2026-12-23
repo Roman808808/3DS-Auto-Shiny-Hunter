@@ -1,6 +1,6 @@
 # Auto Shiny Hunter
 
-A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire** (X and Y in progress) until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
+A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
 
 It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing, DexNav or SOS odds on screen.
 
@@ -18,7 +18,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 | Cartridge copies | Same title IDs as digital. Works and tested |
 | Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
 | Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
-| X / Y | In progress for 3.0.0 (v1.5): party address and input hook found in X, not yet tested in a hunt. Every legendary is shiny-locked there, so gift mode only |
+| X / Y | v1.5 only. Gift mode tested on hardware in X (the Route 12 Lapras); Y is assumed to match and not tested yet. Every legendary is shiny-locked there, so gift mode only |
 | Egg mode (ESVs) | All eight games. Tested on hardware in Alpha Sapphire |
 | Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
 | Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Counters found in Alpha Sapphire; the overlay isn't tested on hardware yet |
