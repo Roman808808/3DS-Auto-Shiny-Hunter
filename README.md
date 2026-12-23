@@ -4,6 +4,10 @@ A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Poké
 
 It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing, DexNav or SOS odds on screen.
 
+> **Pokémon Bank closes on February 26, 2027** (03:00 UTC, so the evening of February 25 in the Americas), and transfers to Pokémon HOME end with it. If you want a shiny from these games in HOME, move it before then.
+>
+> Hunting in Crystal on the Virtual Console? This plugin doesn't support it, but [CelebiHunter](https://github.com/Kou1236/CelebiHunter) and [crystal-auto-reset](https://github.com/ilex-labs/crystal-auto-reset) do (English version only).
+
 - Mashes A through the dialogue, checks the Pokémon before every button press, and soft-resets if it isn't shiny.
 - Picks up again by itself after every reset, and retries a reset until it takes.
 - On a shiny, stops all input and keeps that lock even if the game restarts.
