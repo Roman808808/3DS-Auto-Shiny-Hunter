@@ -19,7 +19,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 | Static encounters (battle mode) | Ultra Sun and Ultra Moon. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole). Sun/Moon need `battle_address` |
 | Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
 | X / Y | In progress for 3.0.0 (v1.5): party address and input hook found in X, not yet tested in a hunt. Every legendary is shiny-locked there, so gift mode only |
-| Egg mode (ESVs) | All eight games. Not yet tested on hardware |
+| Egg mode (ESVs) | All eight games. Tested on hardware in Alpha Sapphire |
 | Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
 | Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Counters found in Alpha Sapphire; the overlay isn't tested on hardware yet |
 | Chain mode: SOS | Sun / Moon, Ultra Sun / Ultra Moon. Counter tested on hardware in Ultra Sun; Sun / Moon not tested yet |
