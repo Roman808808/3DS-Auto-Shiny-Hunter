@@ -10,9 +10,9 @@ Working notes for `mode = chain`. The README covers using it; this file is the p
 | Pausing a running hunt in chain mode | Done (same as egg mode) |
 | Number search (L+Left) | Built; used on X to find the chain fishing counter |
 | Overlay (L+Down) and chain status (L+Select) | Chain fishing: built and tested on hardware in X and Alpha Sapphire |
-| Built-in counter addresses | Chain fishing (1 byte): X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same). DexNav (ORAS): chain 0x08D3B57C (1 byte), search levels at 0x08C82668 + 2 x dex (u16, live). SOS: not found yet |
+| Built-in counter addresses | Chain fishing (1 byte): X 0x08D1B2C4 (Y assumed the same), Alpha Sapphire 0x08D3B460 (Omega Ruby assumed the same). DexNav (ORAS): chain 0x08D3B57C (1 byte), search levels at 0x08C82668 + 2 x dex (u16, live). SOS (1 byte): Sun/Moon 0x3003960D, USUM 0x300397F9, both from PokeReader's source |
 | DexNav overlay | Built: follows the species whose search level just went up; odds checked against Serebii's table. Not tested on hardware yet |
-| SOS overlay | Not built; the counter isn't found yet |
+| SOS overlay | Built. Not tested on hardware yet |
 
 ## Settings
 
@@ -48,7 +48,7 @@ Values up to 255 are searched as 1 byte, larger ones as 2 bytes. It covers the g
 ## Odds
 
 - Chain fishing (Gen 6), confirmed on Bulbapedia ("Fishing"): attempts = 1 + 2 x chain, capped at 41 from a chain of 20 (about 1/100); the Shiny Charm adds 2. Built in.
-- SOS (Gen 7): extra rolls in steps as the chain grows (USUM and SM differ).
+- SOS (Gen 7), built in: 1 attempt up to a chain of 10, 5 from 11, 9 from 21, 13 from 31 (Bulbapedia, 3DSRNGTool); the Shiny Charm adds 2. Sun/Moon's counter wraps from 255 to 0 and the bonus with it; USUM's stops at 255.
 - DexNav (ORAS), built in: forced-shiny checks = 1 (+4 on the random 4% boost, +2 Charm, +5 on the 50th, +10 on the 100th encounter), each passing with ceil(target)/10000 where target = 6/level to 100, 2/level to 200, then 1/level, over 100; plus the normal 1/4096 (3 rolls with the Charm). Matches Serebii for the unboosted and boosted columns. Serebii's 50th/100th columns look like they include the boost; the overlay shows them without it.
 - Shiny Charm: +2 rolls in all three.
 
@@ -56,7 +56,7 @@ Odds shown = 1 - (4095/4096)^rolls, written as 1/N.
 
 ## Open questions
 
-- SOS: where the counter lives (likely battle memory), and whether it stays at one address between battles.
+- SOS: whether the counter goes up before or after an ally's shininess is rolled (the odds could step up one ally sooner than shown), when it drops to 0 (battle end or next battle), and that failed calls don't change it.
 - Omega Ruby and Y: the fishing (and, for Omega Ruby, DexNav) addresses are assumed to match Alpha Sapphire and X; not confirmed yet.
 
 Answered: the fishing and DexNav counters are 1 byte and stay at one address between areas and battles.

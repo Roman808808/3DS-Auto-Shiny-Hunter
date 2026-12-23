@@ -718,7 +718,7 @@ int main()
               "bad chain type and address rejected");
         Wipe(); WriteIni(ini); FreshParty(5); Boot(); Press(TOGGLE);
         u32 kept = g_state.resets;
-        WriteIni("mode = chain\nchain = sos\n"); Boot();
+        WriteIni("mode = chain\nchain = fishing\n"); Boot();
         Check(g_cfgOk && !g_state.active && g_state.resets == kept && g_state.species == 772 && Saw("Chain mode: the hunt is paused"),
               "chain mode pauses the hunt and keeps it");
         Press(TOGGLE);
@@ -835,8 +835,35 @@ int main()
         Press(TOGGLE);
         Check(Saw("No chain counter for this game yet"), "L+Down without a counter");
         sim::titleId = 0x00040000001B5000ull;
-        WriteIni("mode = chain\n"); Boot();
-        Check(Saw("SOS chains aren't supported yet"), "Gen 7 (SOS): not supported yet, says so");
+        WriteIni("mode = chain\nshiny_charm = yes\n"); Boot();
+        Check(SosOdds(0) == 1366 && SosOdds(11) == 586 && SosOdds(21) == 373 && SosOdds(31) == 274, "SOS odds with the Charm");
+        // SOS: USUM's counter stops at 255, Sun/Moon's wraps to 0.
+        {
+            u8 *sm = sim::Map(0x30039000, 0x1000);
+            WriteIni("mode = chain\n"); sm[0x7F9] = sm[0x60D] = 0; Boot();
+            Check(g_chainKind == ChainKind::Sos && g_chainAddr == 0x300397F9 && !Saw("known for"), "Ultra Sun: auto means SOS, counter built in");
+            Check(SosOdds(0) == 4096 && SosOdds(10) == 4096 && SosOdds(11) == 820 && SosOdds(20) == 820 && SosOdds(21) == 456
+                  && SosOdds(30) == 456 && SosOdds(31) == 316 && SosOdds(255) == 316, "SOS odds steps");
+            Press(TOGGLE); sm[0x7F9] = 11; for (int i = 0; i < 16; i++) Frame();
+            Check(overlayText() == "SOS chain 11 - 1/820", "SOS overlay");
+            Press(Key::L | Key::Select);
+            Check(Saw("SOS chain 11 (best this session 11)") && Saw("Now: 1/820 - 31+: 1/316"), "L+Select: SOS status");
+            sm[0x7F9] = 255; for (int i = 0; i < 16; i++) Frame();
+            sm[0x7F9] = 0; for (int i = 0; i < 16; i++) Frame();
+            Check(Saw("SOS chain ended (was 255)") && !Saw("passed 255"), "Ultra Sun: 0 always means the chain ended");
+            sim::titleId = 0x0004000000164800ull;
+            WriteIni("mode = chain\nchain = sos\n"); Boot();
+            Check(g_chainAddr == 0x3003960D && g_chainKind == ChainKind::Sos, "Sun: SOS counter built in");
+            sm[0x60D] = 255; for (int i = 0; i < 16; i++) Frame();
+            sm[0x60D] = 0; for (int i = 0; i < 16; i++) Frame();
+            Check(Saw("SOS chain passed 255: back to 0, odds reset."), "Sun: rollover isn't reported as a broken chain");
+            WriteIni("mode = chain\nchain_address = 0x30039700\n"); Boot();
+            Check(g_chainAddr == 0x30039700 && g_chainKind == ChainKind::Sos, "chain_address overrides the SOS counter");
+            sim::titleId = 0x000400000011C500ull;
+            WriteIni("mode = chain\nchain = sos\n"); Boot();
+            Check(g_chainKind == ChainKind::None && Saw("Alpha Sapphire has no SOS battles"), "chain = sos in Gen 6 refused");
+            sim::titleId = 0x00040000001B5000ull;
+        }
     }
 
     std::cout << "ORAS input hook\n";

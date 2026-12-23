@@ -2,7 +2,7 @@
 
 A Luma3DS plugin that soft-resets gift Pokémon and static encounters in **Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire** (X and Y in progress) until one is shiny. It reads the Pokémon straight from memory, so it never resets past a shiny, and settings live in a text file on the SD card, so nothing needs compiling.
 
-It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing or DexNav odds on screen.
+It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain mode shows your chain fishing, DexNav or SOS odds on screen.
 
 - Mashes A through the dialogue, checks the Pokémon before every button press, and soft-resets if it isn't shiny.
 - Picks up again by itself after every reset, and retries a reset until it takes.
@@ -22,7 +22,7 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 | Egg mode (ESVs) | All eight games. Not yet tested on hardware |
 | Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
 | Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Counters found in Alpha Sapphire; the overlay isn't tested on hardware yet |
-| Chain mode: SOS | Not built yet |
+| Chain mode: SOS | Sun / Moon, Ultra Sun / Ultra Moon. Counter addresses from PokeReader; not yet tested on hardware |
 | Random wild encounters | Not supported |
 
 ## Install
@@ -68,6 +68,8 @@ These only read memory and never press buttons. A hunt you were running is pause
 
 **DexNav** (`mode = chain`, `chain = dexnav` or `auto`, Omega Ruby and Alpha Sapphire): the overlay follows the species you just encountered and shows its search level and the odds for its next encounter, e.g. `Wurmple's Odds` over `DexNav chain 23 - #265 Lv 145 - 1/1012`. The 50th and 100th encounters are flagged, and L + Select adds the odds with the random 4% boost. See `examples/dexnav.ini`.
 
+**SOS chains** (`mode = chain`, `chain = sos` or `auto`, Sun, Moon, Ultra Sun and Ultra Moon): the overlay shows `SOS chain N - 1/odds`. The odds go up at chains of 11, 21 and 31 (1/316, or 1/274 with the Shiny Charm). In Sun and Moon the count goes back to 0 after 255 and the odds reset with it; the plugin tells you when that happens. In Ultra Sun and Ultra Moon it stops at 255 and the odds stay. See `examples/sos.ini`.
+
 ## Controls
 
 | Combo | Action |
@@ -95,7 +97,7 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 | Key | Default | Meaning |
 |---|---|---|
 | `species` | required | National Dex number, 1–807. Ignored in egg mode, optional in chain mode |
-| `mode` | `gift` | `gift`, `battle`, `egg` (lists your eggs' ESVs) or `chain` (chain fishing / DexNav overlay) |
+| `mode` | `gift` | `gift`, `battle`, `egg` (lists your eggs' ESVs) or `chain` (chain fishing / DexNav / SOS overlay) |
 | `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
@@ -107,7 +109,7 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 |---|---|---|
 | `esv_watch` | off | Egg mode: up to 8 more TSVs (0–4095), comma-separated. Eggs that hatch shiny for them are flagged |
 | `egg_auto` | `yes` | Egg mode: `no` only lists eggs when you press L + D-Pad Down |
-| `chain` | `auto` | Chain mode: `auto`, `fishing` or `dexnav` (`sos` is accepted, but not built yet) |
+| `chain` | `auto` | Chain mode: `auto`, `fishing`, `dexnav` or `sos`. `auto` picks what the game has |
 
 **Advanced, rarely needed**
 

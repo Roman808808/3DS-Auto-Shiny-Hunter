@@ -1,6 +1,6 @@
 // main.cpp — Auto Shiny Hunter: soft-reset hunts for gift Pokémon and static encounters in
 // Pokémon Sun, Moon, Ultra Sun, Ultra Moon, Omega Ruby and Alpha Sapphire (X and Y in progress),
-// plus egg mode (ESVs) and chain mode (chain fishing / DexNav odds overlay).
+// plus egg mode (ESVs) and chain mode (chain fishing / DexNav / SOS odds overlay).
 // 3GX plugin for Luma3DS, built with CTRPluginFramework. Settings come from autoshinyhunter.ini on the
 // SD card, so nothing has to be recompiled. See README.md for setup.
 //
@@ -771,9 +771,9 @@ static bool ShinyBadge(const Screen &scr)
 // or species from the .ini until then.
 // Counters are one byte; search levels are u16 per species. L+Down shows or hides the overlay.
 static const u32 kChainPollFrames = 15;   // 4 times a second
-enum class ChainKind : u8 { None, Fishing, DexNav };
+enum class ChainKind : u8 { None, Fishing, DexNav, Sos };
 static ChainKind     g_chainKind = ChainKind::None;
-static volatile u32  g_chainAddr = 0;      // fishing counter (or chain_address)
+static volatile u32  g_chainAddr = 0;      // fishing or SOS counter (or chain_address)
 static u32           g_dexAddr = 0, g_levelsAddr = 0;
 static volatile u32  g_chainNow = 0, g_dexNow = 0, g_dexSpecies = 0, g_dexLevel = 0;
 static volatile bool g_overlayOn = false;
@@ -802,6 +802,14 @@ static u32 DexNavOdds(u32 level, u32 encounter, bool boost)
     return (u32)(1.0 / (1.0 - miss) + 0.5);
 }
 
+// SOS (Gen 7): 1 attempt up to a chain of 10, 5 from 11, 9 from 21, 13 from 31; the Charm adds 2.
+static u32 SosOdds(u32 chain)
+{
+    u32 bonus = chain > 30 ? 12 : chain > 20 ? 8 : chain > 10 ? 4 : 0;
+    double p = 1.0 - std::pow(4095.0 / 4096.0, 1.0 + bonus + (g_cfg.shinyCharm ? 2 : 0));
+    return (u32)(1.0 / p + 0.5);
+}
+
 static bool RangeReadable(u32 addr, u32 size)
 {
     MemInfo mi; PageInfo pi;
@@ -815,8 +823,15 @@ static void ResolveChain(std::vector<std::string> &warnings)
     if (!g_cfg.chain) return;
     bool gen6 = g_game && g_game->gen == 6;
     u8 type = g_cfg.chainType;
-    if (type == 3 || (type == 0 && !gen6)) { warnings.push_back("Chain mode: SOS chains aren't supported yet."); return; }
     const char *name = g_game ? g_game->name : "this game";
+    if (type == 3 && gen6) { warnings.push_back(Utils::Format("%s has no SOS battles. Use chain = auto.", name)); return; }
+    if (type == 3 || (type == 0 && !gen6))
+    {
+        g_chainAddr = g_cfg.chainAddress ? g_cfg.chainAddress : (g_game ? g_game->sosChain : 0);
+        if (g_chainAddr) g_chainKind = ChainKind::Sos;
+        else warnings.push_back(Utils::Format("No SOS counter known for %s yet. Find it with L+Left, then set chain_address.", name));
+        return;
+    }
     if (type == 2 || (type == 0 && g_game && g_game->dexnavChain))   // auto in ORAS: DexNav while one runs, else fishing
     {
         g_dexAddr = type == 2 && g_cfg.chainAddress ? g_cfg.chainAddress : (g_game ? g_game->dexnavChain : 0);
@@ -854,7 +869,12 @@ static void ChainTick(void)
     {
         u32 now = Read1(g_chainAddr), was = g_chainNow;
         if (now > g_chainBest) g_chainBest = now;
-        if (was > 0 && now == 0) Say(Utils::Format("Chain broken (was %u)", (unsigned)was));
+        if (was > 0 && now == 0)
+        {
+            if (g_chainKind != ChainKind::Sos) Say(Utils::Format("Chain broken (was %u)", (unsigned)was));
+            else if (was == 255 && g_game && g_game->sosWraps) Say("SOS chain passed 255: back to 0, odds reset.");
+            else Say(Utils::Format("SOS chain ended (was %u)", (unsigned)was));
+        }
         g_chainNow = now;
     }
     if (g_dexAddr)
@@ -902,6 +922,13 @@ static void ShowChainStatus(void)
         return;
     }
     u32 c = Read1(g_chainAddr);
+    if (g_chainKind == ChainKind::Sos)
+    {
+        Say(Utils::Format("SOS chain %u (best this session %u)", (unsigned)c, (unsigned)(c > g_chainBest ? c : g_chainBest)));
+        Say(Utils::Format("Now: 1/%u - 31+: 1/%u%s", (unsigned)SosOdds(c), (unsigned)SosOdds(31),
+                          g_cfg.shinyCharm ? " (Shiny Charm)" : ""));
+        return;
+    }
     Say(Utils::Format("Fishing chain %u (best this session %u)", (unsigned)c, (unsigned)(c > g_chainBest ? c : g_chainBest)));
     Say(Utils::Format("This hook: 1/%u - 20+: 1/%u%s", (unsigned)FishingOdds(c), (unsigned)FishingOdds(20),
                       g_cfg.shinyCharm ? " (Shiny Charm)" : ""));
@@ -919,7 +946,9 @@ static bool ChainOverlay(const Screen &scr)
         return true;
     }
     u32 c = g_chainNow;
-    scr.Draw(Utils::Format("Fishing chain %u - 1/%u", (unsigned)c, (unsigned)FishingOdds(c)), 6, 6, kWhite, kInk);
+    bool sos = g_chainKind == ChainKind::Sos;
+    scr.Draw(Utils::Format("%s chain %u - 1/%u", sos ? "SOS" : "Fishing", (unsigned)c, (unsigned)(sos ? SosOdds(c) : FishingOdds(c))),
+             6, 6, kWhite, kInk);
     return true;
 }
 

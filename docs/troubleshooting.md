@@ -19,4 +19,4 @@ Messages the plugin shows, and what to do about them. Setup and settings are in 
 | `Input hook doesn't match this version of ...` | Install the game's latest update (Omega Ruby / Alpha Sapphire v1.4, X / Y v1.5), then restart the game |
 | `Battery low - hunt stopped.` | Plug the 3DS in, then press L + D-Pad Down to carry on |
 | `Egg mode needs this game's party address` | This game or version has no built-in party address. Switch to `mode = gift`, find it with [the scanner](../README.md#finding-addresses-with-the-scanner), set `party_address`, then switch back |
-| `Chain mode: SOS chains aren't supported yet.` | SOS isn't built yet. In Sun/Moon and USUM, `chain = auto` means SOS, so there's nothing to show there for now |
+| `<game> has no SOS battles. Use chain = auto.` | `chain = sos` only works in Sun, Moon, Ultra Sun and Ultra Moon |
