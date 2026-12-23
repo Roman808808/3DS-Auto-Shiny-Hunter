@@ -98,6 +98,7 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 |---|---|---|
 | `species` | required | National Dex number, 1–807. Ignored in egg mode, optional in chain mode |
 | `mode` | `gift` | `gift`, `battle`, `egg` (lists your eggs' ESVs) or `chain` (chain fishing / DexNav / SOS overlay) |
+| `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
 | `tsv` | `none` | The target's TSV (0–4095). If it doesn't match, the hunt stops instead of trusting it. In battle mode the encounter's own TSV is always used |
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
@@ -115,7 +116,6 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 
 | Key | Default | Meaning |
 |---|---|---|
-| `slot` | `auto` | Gift mode: the party slot the gift lands in. Set it if the plugin says the party reads as full |
 | `timeout_seconds` | `45` | How long a run may take before it counts as stuck. The plugin also learns your usual time |
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops |
 | `shiny_badge` | `yes` | `no` keeps the SHINY! badge hidden (L + D-Pad Right still shows it) |
