@@ -101,6 +101,9 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 | `stop_after` | `0` (off) | Stops after this many resets, at the title screen. L + D-Pad Down starts another session |
 | `preview_address` | off | An earlier copy of the gift, for faster resets (see [Scanner](#finding-addresses-with-the-scanner)) |
 | `shiny_charm` | `no` | `yes` if you have the Shiny Charm. The odds shown follow the mode: battle mode 1/1366 (gifts stay 1/4096; the Charm doesn't apply to them), and the extra attempts in chain mode |
+| `shiny_badge` | `yes` | `no` keeps the SHINY! badge hidden (L + D-Pad Right still shows it) |
+| `shiny_reminder` | `yes` | `no` turns off the 30-second "save your game" reminder |
+| `battery_guard` | `yes` | `no` turns off the battery guard (no low-battery stop or warning) |
 
 **Egg and chain mode**
 
@@ -116,9 +119,6 @@ The default `autoshinyhunter.ini` only lists the main settings; add any of the o
 |---|---|---|
 | `timeout_seconds` | `45` | How long a run may take before it counts as stuck. The plugin also learns your usual time |
 | `max_timeout_retries` | `2` | Stuck runs in a row that get a reset before the hunt stops |
-| `shiny_badge` | `yes` | `no` keeps the SHINY! badge hidden (L + D-Pad Right still shows it) |
-| `shiny_reminder` | `yes` | `no` turns off the 30-second "save your game" reminder |
-| `battery_guard` | `yes` | `no` turns off the battery guard (no low-battery stop or warning) |
 | `ignore_shiny_lock` | `no` | `yes` lets you start on a species the plugin knows is shiny-locked |
 | `party_address` / `party_stride` | built in / `0x1E4` | Live party slot 1 and the bytes between slots, for unsupported versions |
 | `battle_address` | built in | One address of the opponent's battle data, for unsupported versions |
