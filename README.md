@@ -15,14 +15,14 @@ It also has two modes that don't hunt: egg mode lists your eggs' ESVs, and chain
 |---|---|
 | Ultra Sun and Ultra Moon | Tested on hardware (3,590-reset Partner Cap Pikachu shiny hunt) |
 | Sun / Moon | Supported. Party address confirmed on hardware (same for both) |
-| Cartridge copies | Same title IDs as digital. Works and tested |
-| Static encounters (battle mode) | Ultra Sun / Ultra Moon and Omega Ruby / Alpha Sapphire. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole; ORAS below). Sun / Moon need `battle_address` |
 | Omega Ruby / Alpha Sapphire | v1.4 only. Battle mode tested on hardware in Alpha Sapphire; Omega Ruby's button presses and resets tested. In-game gifts appear to be shiny-locked, so use battle mode |
 | X / Y | v1.5 only. Gift mode tested on hardware in X (the Route 12 Lapras); Y is assumed to match and not tested yet. Every legendary is shiny-locked there, so gift mode only |
+| Static encounters (battle mode) | Ultra Sun / Ultra Moon and Omega Ruby / Alpha Sapphire. Tested on hardware (Pheromosa, and Zekrom from an Ultra Wormhole; ORAS above). Sun / Moon need `battle_address` |
 | Egg mode (ESVs) | All eight games. Tested on hardware in Alpha Sapphire |
 | Chain mode: chain fishing | X / Y, Omega Ruby / Alpha Sapphire. Tested on hardware in X and Alpha Sapphire |
 | Chain mode: DexNav | Omega Ruby / Alpha Sapphire. Tested on hardware in Alpha Sapphire |
 | Chain mode: SOS | Sun / Moon, Ultra Sun / Ultra Moon. Counter tested on hardware in Ultra Sun; Sun / Moon not tested yet |
+| Cartridge copies | Same title IDs as digital. Works and tested |
 | Random wild encounters | Not supported |
 
 ## Install
